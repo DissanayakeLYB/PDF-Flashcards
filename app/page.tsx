@@ -17,11 +17,20 @@ export default function Home() {
   const [view, setView] = useState<View>({ kind: "decks" });
 
   useEffect(() => {
-    setDecks(loadDecks());
+    let alive = true;
     fetch("/api/auth")
       .then((response) => response.json())
-      .then((data) => setPhase(data.authed ? "ready" : "locked"))
-      .catch(() => setPhase("locked"));
+      .then((data) => {
+        if (!alive) return;
+        setDecks(loadDecks());
+        setPhase(data.authed ? "ready" : "locked");
+      })
+      .catch(() => {
+        if (alive) setPhase("locked");
+      });
+    return () => {
+      alive = false;
+    };
   }, []);
 
   function persist(next: Deck[]) {
