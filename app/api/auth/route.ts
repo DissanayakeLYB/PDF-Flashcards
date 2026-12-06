@@ -1,8 +1,6 @@
 import { cookies } from "next/headers";
 import { AUTH_COOKIE, isAuthed, passwordMatches, sessionCookie } from "@/lib/auth";
 
-export const runtime = "nodejs";
-
 export async function GET() {
   return Response.json({ authed: await isAuthed() });
 }

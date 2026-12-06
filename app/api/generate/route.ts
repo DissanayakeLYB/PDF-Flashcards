@@ -2,7 +2,6 @@ import { GoogleGenAI } from "@google/genai";
 import { isAuthed } from "@/lib/auth";
 import { parseCards } from "@/lib/cards";
 
-export const runtime = "nodejs";
 export const maxDuration = 60;
 
 const MAX_BYTES = 4 * 1024 * 1024;
