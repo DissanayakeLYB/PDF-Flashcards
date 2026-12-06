@@ -1,0 +1,156 @@
+"use client";
+
+import { useRef, useState } from "react";
+import type { Card } from "@/lib/types";
+
+const MAX_BYTES = 4 * 1024 * 1024;
+
+type Props = {
+  onGenerated: (cards: Card[], fileName: string) => void;
+  onExpired: () => void;
+};
+
+export default function Uploader({ onGenerated, onExpired }: Props) {
+  const [file, setFile] = useState<File | null>(null);
+  const [count, setCount] = useState(20);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [dragging, setDragging] = useState(false);
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  function choose(next: File | null) {
+    setError(null);
+    if (!next) return;
+    const isPdf = next.type === "application/pdf" || next.name.toLowerCase().endsWith(".pdf");
+    if (!isPdf) {
+      setError("That file is not a PDF. Please choose a PDF file.");
+      return;
+    }
+    if (next.size > MAX_BYTES) {
+      setError("That PDF is too large. The limit is 4 MB.");
+      return;
+    }
+    setFile(next);
+  }
+
+  async function generate() {
+    if (!file || busy) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const body = new FormData();
+      body.append("file", file);
+      body.append("count", String(count));
+
+      const response = await fetch("/api/generate", { method: "POST", body });
+      const data = await response.json().catch(() => ({}));
+
+      if (response.status === 401) {
+        onExpired();
+        return;
+      }
+      if (!response.ok) {
+        setError(data.error ?? "Something went wrong. Please try again.");
+        return;
+      }
+      onGenerated(data.cards as Card[], file.name);
+    } catch {
+      setError("Could not reach the server. Check your connection and try again.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="flex w-full flex-col gap-5">
+      <div className="flex flex-col gap-1">
+        <h1 className="text-2xl font-semibold tracking-tight">New deck</h1>
+        <p className="text-sm text-muted">One PDF in, a deck of flashcards out.</p>
+      </div>
+
+      <div
+        onDragOver={(event) => {
+          event.preventDefault();
+          setDragging(true);
+        }}
+        onDragLeave={() => setDragging(false)}
+        onDrop={(event) => {
+          event.preventDefault();
+          setDragging(false);
+          choose(event.dataTransfer.files?.[0] ?? null);
+        }}
+        className={`rounded-2xl border-2 border-dashed p-6 text-center transition ${
+          dragging ? "border-accent bg-accent-soft" : "border-line bg-surface"
+        }`}
+      >
+        <input
+          ref={inputRef}
+          type="file"
+          accept="application/pdf,.pdf"
+          className="sr-only"
+          onChange={(event) => choose(event.target.files?.[0] ?? null)}
+        />
+        <button
+          type="button"
+          onClick={() => inputRef.current?.click()}
+          className="flex w-full flex-col items-center gap-2 rounded-xl py-6"
+        >
+          <span className="text-2xl" aria-hidden>
+            📄
+          </span>
+          <span className="text-base font-medium">
+            {file ? "Choose a different PDF" : "Tap to choose a PDF"}
+          </span>
+          <span className="text-sm text-muted">or drag and drop it here · max 4 MB</span>
+        </button>
+        {file ? (
+          <p className="mt-3 truncate rounded-lg bg-accent-soft px-3 py-2 text-sm font-medium break-all">
+            {file.name}
+          </p>
+        ) : null}
+      </div>
+
+      <label className="flex items-center justify-between gap-4 rounded-2xl border border-line bg-surface px-4 py-3">
+        <span className="text-sm font-medium">Number of cards</span>
+        <input
+          type="number"
+          min={5}
+          max={50}
+          step={1}
+          value={count}
+          onChange={(event) => setCount(Number(event.target.value))}
+          onBlur={() => setCount((value) => Math.min(50, Math.max(5, Math.round(value) || 20)))}
+          className="h-11 w-20 rounded-lg border border-line bg-canvas px-3 text-center text-base text-ink outline-none focus:border-accent"
+        />
+      </label>
+
+      {error ? (
+        <p role="alert" className="rounded-xl bg-red-500/10 px-4 py-3 text-sm text-red-600 dark:text-red-400">
+          {error}
+        </p>
+      ) : null}
+
+      <button
+        type="button"
+        onClick={generate}
+        disabled={!file || busy}
+        className="flex min-h-14 items-center justify-center gap-2 rounded-xl bg-accent px-4 text-base font-semibold text-accent-ink transition active:scale-[0.99] disabled:opacity-50"
+      >
+        {busy ? (
+          <>
+            <span className="size-4 animate-spin rounded-full border-2 border-current border-t-transparent" aria-hidden />
+            Making flashcards…
+          </>
+        ) : (
+          "Generate"
+        )}
+      </button>
+
+      {busy ? (
+        <p className="text-center text-sm text-muted">
+          Gemini is reading your PDF. This usually takes under a minute.
+        </p>
+      ) : null}
+    </div>
+  );
+}
