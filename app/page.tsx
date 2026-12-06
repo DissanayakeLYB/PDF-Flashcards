@@ -47,7 +47,7 @@ export default function Home() {
   const studying = view.kind === "study" ? decks.find((deck) => deck.id === view.deckId) : undefined;
 
   return (
-    <main className="mx-auto flex w-full max-w-md flex-1 flex-col px-5 py-6">
+    <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col px-5 py-6">
       {phase === "checking" ? (
         <p className="text-sm text-muted">Loading…</p>
       ) : phase === "locked" ? (

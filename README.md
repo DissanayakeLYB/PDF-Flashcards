@@ -1,7 +1,8 @@
 # PDF Flashcards
 
 Upload one PDF, get flashcards from Gemini, and study them on the same page.
-Decks are saved in your browser's localStorage. One user only.
+Decks are saved in your browser's localStorage. Built for one user, works on a
+phone.
 
 ## Setup
 
@@ -11,28 +12,57 @@ Decks are saved in your browser's localStorage. One user only.
    npm install
    ```
 
-2. Create `.env.local` from the example and fill it in:
+2. Copy the example env file and fill it in:
 
    ```bash
    cp .env.example .env.local
    ```
 
-   - `GEMINI_API_KEY` — from [Google AI Studio](https://aistudio.google.com/apikey)
-   - `GEMINI_MODEL` — optional, defaults to `gemini-3.8-flash`
-   - `APP_PASSWORD` — the password you type on the first screen
+   | Variable | Required | Notes |
+   | --- | --- | --- |
+   | `GEMINI_API_KEY` | yes | Create one in [Google AI Studio](https://aistudio.google.com/apikey). Server only, never sent to the browser. |
+   | `GEMINI_MODEL` | no | Defaults to `gemini-3.8-flash`. |
+   | `APP_PASSWORD` | yes | The password for the first screen. |
 
-3. Run the development server:
+3. Start the app:
 
    ```bash
    npm run dev
    ```
 
-   Open http://localhost:3000. To test on your phone, open the LAN address
-   printed by Next.js (e.g. `http://192.168.1.20:3000`).
+   Open http://localhost:3000.
 
-Commands: `npm run dev`, `npm run build`, `npm run lint`.
+## Using it on your phone
+
+Run `npm run dev` and open the LAN address Next.js prints (for example
+`http://192.168.1.20:3000`). Both devices must be on the same Wi-Fi network.
+
+## Commands
+
+```bash
+npm run dev     # development server
+npm run build   # production build
+npm start       # serve the production build
+npm run lint    # eslint
+```
+
+## Deploy to Vercel
+
+1. Push this repository to GitHub.
+2. In [Vercel](https://vercel.com/new), import the repository. The defaults are fine
+   (framework: Next.js).
+3. Before the first deploy, or right after it, open **Settings → Environment
+   Variables** and add `GEMINI_API_KEY`, `APP_PASSWORD`, and optionally
+   `GEMINI_MODEL` for the Production (and Preview) environments.
+4. Redeploy so the variables are picked up, then open the deployment URL on your
+   phone and enter your password.
+
+Notes for deployment: uploads are limited to 4 MB and generation is capped at 60
+seconds per request (Vercel's Hobby limit). Decks live in the browser, so they do
+not sync between devices.
 
 ## API
 
-`POST /api/generate` takes multipart form data with `file` (PDF, max 4 MB) and
-`count` (5–50, default 20) and returns `{ "cards": [{ "front", "back" }] }`.
+`POST /api/generate` accepts multipart form data with `file` (PDF, max 4 MB) and
+`count` (5–50, default 20) and returns `{ "cards": [{ "front", "back" }] }`. It
+requires the session cookie set by `POST /api/auth` with the app password.

@@ -164,7 +164,7 @@ export default function StudyView({ cards, title, onExit }: Props) {
         <div
           className="relative w-full"
           style={{
-            height: "min(50dvh, 22rem)",
+            height: "min(46dvh, 20rem)",
             transformStyle: "preserve-3d",
             transition: "transform 450ms cubic-bezier(0.2, 0.8, 0.2, 1)",
             transform: flipped ? "rotateY(180deg)" : "rotateY(0deg)",
@@ -172,14 +172,18 @@ export default function StudyView({ cards, title, onExit }: Props) {
         >
           <div
             className="absolute inset-0 flex flex-col items-center justify-center gap-3 overflow-y-auto rounded-2xl border border-line bg-surface p-6 text-center shadow-sm"
-            style={{ backfaceVisibility: "hidden" }}
+            style={{ backfaceVisibility: "hidden", WebkitBackfaceVisibility: "hidden" }}
           >
             <span className="text-xs font-medium tracking-[0.2em] text-muted uppercase">Front</span>
             <p className="text-xl font-medium text-balance sm:text-2xl">{card.front}</p>
           </div>
           <div
             className="absolute inset-0 flex flex-col items-center justify-center gap-3 overflow-y-auto rounded-2xl border border-accent bg-accent-soft p-6 text-center"
-            style={{ backfaceVisibility: "hidden", transform: "rotateY(180deg)" }}
+            style={{
+              backfaceVisibility: "hidden",
+              WebkitBackfaceVisibility: "hidden",
+              transform: "rotateY(180deg)",
+            }}
           >
             <span className="text-xs font-medium tracking-[0.2em] text-muted uppercase">Back</span>
             <p className="text-lg leading-relaxed text-pretty sm:text-xl">{card.back}</p>
