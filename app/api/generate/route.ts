@@ -1,11 +1,13 @@
-import { GoogleGenAI } from "@google/genai";
+import { GoogleGenAI, ThinkingLevel } from "@google/genai";
 import { isAuthed } from "@/lib/auth";
 import { parseCards } from "@/lib/cards";
+import { geminiKeys } from "@/lib/gemini";
+import type { Card } from "@/lib/types";
 
 export const maxDuration = 60;
 
 const MAX_BYTES = 4 * 1024 * 1024;
-const DEFAULT_MODEL = "gemini-3.8-flash";
+const DEFAULT_MODEL = "gemini-3.6-flash";
 
 const INSTRUCTION =
   "Make flashcards from the attached document. Use only facts from the document. " +
@@ -31,8 +33,92 @@ const responseSchema = {
   },
 };
 
+class GenerateError extends Error {
+  status: number;
+  nextKey: boolean;
+
+  constructor(message: string, status: number, nextKey = false) {
+    super(message);
+    this.status = status;
+    this.nextKey = nextKey;
+  }
+}
+
 function fail(message: string, status: number) {
   return Response.json({ error: message }, { status });
+}
+
+async function requestCards(
+  apiKey: string,
+  model: string,
+  pdfBase64: string,
+  count: number,
+): Promise<Card[]> {
+  const ai = new GoogleGenAI({ apiKey });
+
+  let text = "";
+  let attempt = 0;
+  let thinking = true;
+
+  while (true) {
+    try {
+      const response = await ai.models.generateContent({
+        model,
+        contents: [
+          { inlineData: { mimeType: "application/pdf", data: pdfBase64 } },
+          { text: `${INSTRUCTION}\n\nGenerate exactly ${count} flashcards.` },
+        ],
+        config: {
+          responseMimeType: "application/json",
+          responseSchema,
+          temperature: 0.4,
+          maxOutputTokens: 8192,
+          ...(thinking ? { thinkingConfig: { thinkingLevel: ThinkingLevel.LOW } } : {}),
+        },
+      });
+      text = response.text ?? "";
+      break;
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      console.error(`Gemini request failed (attempt ${attempt + 1}):`, message);
+
+      if (thinking && /INVALID_ARGUMENT/i.test(message) && /thinking/i.test(message)) {
+        thinking = false;
+        continue;
+      }
+      if (/UNAVAILABLE|overloaded|high demand|\b50[03]\b/i.test(message)) {
+        if (attempt < 1) {
+          attempt += 1;
+          await new Promise((resolve) => setTimeout(resolve, 1500));
+          continue;
+        }
+        throw new GenerateError("Gemini is busy right now. Please try again in a moment.", 503, true);
+      }
+      if (/API key|PERMISSION_DENIED|UNAUTHENTICATED|\b40[13]\b/.test(message)) {
+        throw new GenerateError("The server's Gemini API key was rejected. Check GEMINI_API_KEY.", 502, true);
+      }
+      if (/429|RESOURCE_EXHAUSTED|quota|rate limit/i.test(message)) {
+        throw new GenerateError("Gemini is rate limited right now. Wait a moment and try again.", 429, true);
+      }
+      throw new GenerateError("Gemini could not make flashcards from that PDF. Please try again.", 502);
+    }
+  }
+
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    throw new GenerateError("Gemini returned text that was not valid JSON. Please try again.", 502);
+  }
+
+  try {
+    return parseCards(parsed);
+  } catch (error) {
+    throw new GenerateError(
+      error instanceof Error ? error.message : "The flashcards could not be validated.",
+      502,
+    );
+  }
 }
 
 export async function POST(request: Request) {
@@ -40,8 +126,8 @@ export async function POST(request: Request) {
     return fail("Please sign in first.", 401);
   }
 
-  const apiKey = process.env.GEMINI_API_KEY;
-  if (!apiKey) {
+  const keys = geminiKeys();
+  if (keys.length === 0) {
     return fail("GEMINI_API_KEY is not set on the server.", 500);
   }
 
@@ -73,53 +159,26 @@ export async function POST(request: Request) {
     ? Math.min(50, Math.max(5, Math.round(requested)))
     : 20;
 
-  const base64 = Buffer.from(await file.arrayBuffer()).toString("base64");
+  const pdfBase64 = Buffer.from(await file.arrayBuffer()).toString("base64");
   const model = process.env.GEMINI_MODEL || DEFAULT_MODEL;
 
-  try {
-    const ai = new GoogleGenAI({ apiKey });
-    const response = await ai.models.generateContent({
-      model,
-      contents: [
-        { inlineData: { mimeType: "application/pdf", data: base64 } },
-        { text: `${INSTRUCTION}\n\nGenerate exactly ${count} flashcards.` },
-      ],
-      config: {
-        responseMimeType: "application/json",
-        responseSchema,
-        temperature: 0.4,
-        maxOutputTokens: 8192,
-      },
-    });
-
-    let parsed: unknown;
+  for (let index = 0; index < keys.length; index += 1) {
     try {
-      parsed = JSON.parse(response.text ?? "");
-    } catch {
-      return fail("Gemini returned text that was not valid JSON. Please try again.", 502);
-    }
-
-    let cards;
-    try {
-      cards = parseCards(parsed);
+      const cards = await requestCards(keys[index], model, pdfBase64, count);
+      return Response.json({ cards: cards.slice(0, count) });
     } catch (error) {
+      const known = error instanceof GenerateError ? error : null;
+      const isLastKey = index === keys.length - 1;
+      if (known?.nextKey && !isLastKey) {
+        console.warn(`Gemini key #${index + 1} failed, trying the fallback key.`);
+        continue;
+      }
       return fail(
-        error instanceof Error ? error.message : "The flashcards could not be validated.",
-        502,
+        known?.message ?? "Gemini could not make flashcards from that PDF. Please try again.",
+        known?.status ?? 502,
       );
     }
-
-    return Response.json({ cards: cards.slice(0, count) });
-  } catch (error) {
-    console.error("Gemini request failed:", error);
-
-    const message = error instanceof Error ? error.message : "";
-    if (message.includes("API key") || message.includes("PERMISSION_DENIED") || message.includes("401")) {
-      return fail("The server's Gemini API key was rejected. Check GEMINI_API_KEY.", 502);
-    }
-    if (message.includes("429") || message.includes("RESOURCE_EXHAUSTED")) {
-      return fail("Gemini is rate limited right now. Wait a moment and try again.", 429);
-    }
-    return fail("Gemini could not make flashcards from that PDF. Please try again.", 502);
   }
+
+  return fail("Gemini could not make flashcards from that PDF. Please try again.", 502);
 }

@@ -21,7 +21,8 @@ phone.
    | Variable | Required | Notes |
    | --- | --- | --- |
    | `GEMINI_API_KEY` | yes | Create one in [Google AI Studio](https://aistudio.google.com/apikey). Server only, never sent to the browser. |
-   | `GEMINI_MODEL` | no | Defaults to `gemini-3.8-flash`. |
+   | `GEMINI_API_KEY_2` | no | Backup key, tried automatically when the first is rejected or rate limited. |
+   | `GEMINI_MODEL` | no | Defaults to `gemini-3.6-flash`. |
    | `APP_PASSWORD` | yes | The password for the first screen. |
 
 3. Start the app:
