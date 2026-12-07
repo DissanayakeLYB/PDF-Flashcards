@@ -7,10 +7,9 @@ const MAX_BYTES = 4 * 1024 * 1024;
 
 type Props = {
   onGenerated: (cards: Card[], fileName: string) => void;
-  onExpired: () => void;
 };
 
-export default function Uploader({ onGenerated, onExpired }: Props) {
+export default function Uploader({ onGenerated }: Props) {
   const [file, setFile] = useState<File | null>(null);
   const [count, setCount] = useState(20);
   const [busy, setBusy] = useState(false);
@@ -45,10 +44,6 @@ export default function Uploader({ onGenerated, onExpired }: Props) {
       const response = await fetch("/api/generate", { method: "POST", body });
       const data = await response.json().catch(() => ({}));
 
-      if (response.status === 401) {
-        onExpired();
-        return;
-      }
       if (!response.ok) {
         setError(data.error ?? "Something went wrong. Please try again.");
         return;

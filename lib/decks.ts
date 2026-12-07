@@ -56,8 +56,8 @@ function csvCell(value: string): string {
   return `"${value.replace(/"/g, '""').replace(/\r?\n/g, " ")}"`;
 }
 
-function download(fileName: string, content: string, type: string) {
-  const url = URL.createObjectURL(new Blob([content], { type }));
+export function downloadBlob(fileName: string, blob: Blob) {
+  const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;
   link.download = fileName;
@@ -67,16 +67,22 @@ function download(fileName: string, content: string, type: string) {
   URL.revokeObjectURL(url);
 }
 
-function safeName(name: string): string {
+export function safeName(name: string): string {
   return name.replace(/[\\/:*?"<>|]+/g, "-").trim() || "deck";
 }
 
 export function exportCsv(deck: Deck): void {
   const rows = [["front", "back"], ...deck.cards.map((card) => [card.front, card.back])];
   const csv = rows.map((row) => row.map(csvCell).join(",")).join("\r\n");
-  download(`${safeName(deck.name)}.csv`, csv, "text/csv;charset=utf-8");
+  downloadBlob(
+    `${safeName(deck.name)}.csv`,
+    new Blob([csv], { type: "text/csv;charset=utf-8" }),
+  );
 }
 
 export function exportJson(deck: Deck): void {
-  download(`${safeName(deck.name)}.json`, JSON.stringify(deck, null, 2), "application/json");
+  downloadBlob(
+    `${safeName(deck.name)}.json`,
+    new Blob([JSON.stringify(deck, null, 2)], { type: "application/json" }),
+  );
 }

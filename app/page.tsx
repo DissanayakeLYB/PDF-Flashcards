@@ -2,35 +2,24 @@
 
 import { useEffect, useState } from "react";
 import DeckList from "@/components/DeckList";
-import Gate from "@/components/Gate";
 import StudyView from "@/components/StudyView";
 import Uploader from "@/components/Uploader";
 import { loadDecks, makeDeck, saveDecks } from "@/lib/decks";
 import type { Deck } from "@/lib/types";
 
-type Phase = "checking" | "locked" | "ready";
 type View = { kind: "decks" } | { kind: "upload" } | { kind: "study"; deckId: string };
 
 export default function Home() {
-  const [phase, setPhase] = useState<Phase>("checking");
   const [decks, setDecks] = useState<Deck[]>([]);
+  const [loaded, setLoaded] = useState(false);
   const [view, setView] = useState<View>({ kind: "decks" });
 
   useEffect(() => {
-    let alive = true;
-    fetch("/api/auth")
-      .then((response) => response.json())
-      .then((data) => {
-        if (!alive) return;
-        setDecks(loadDecks());
-        setPhase(data.authed ? "ready" : "locked");
-      })
-      .catch(() => {
-        if (alive) setPhase("locked");
-      });
-    return () => {
-      alive = false;
-    };
+    // Decks live in localStorage, so they can only be read in the browser.
+    void (async () => {
+      setDecks(loadDecks());
+      setLoaded(true);
+    })();
   }, []);
 
   function persist(next: Deck[]) {
@@ -48,12 +37,8 @@ export default function Home() {
 
   return (
     <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col px-5 py-6">
-      {phase === "checking" ? (
+      {!loaded ? (
         <p className="text-sm text-muted">Loading…</p>
-      ) : phase === "locked" ? (
-        <div className="flex flex-1 flex-col justify-center">
-          <Gate onUnlock={() => setPhase("ready")} />
-        </div>
       ) : studying ? (
         <StudyView
           key={studying.id}
@@ -74,7 +59,6 @@ export default function Home() {
             onGenerated={(cards, fileName) =>
               addDeck(fileName.replace(/\.pdf$/i, "").trim() || "New deck", cards)
             }
-            onExpired={() => setPhase("locked")}
           />
         </div>
       ) : (

@@ -1,5 +1,4 @@
 import { GoogleGenAI, ThinkingLevel } from "@google/genai";
-import { isAuthed } from "@/lib/auth";
 import { parseCards } from "@/lib/cards";
 import { geminiKeys } from "@/lib/gemini";
 import type { Card } from "@/lib/types";
@@ -122,10 +121,6 @@ async function requestCards(
 }
 
 export async function POST(request: Request) {
-  if (!(await isAuthed())) {
-    return fail("Please sign in first.", 401);
-  }
-
   const keys = geminiKeys();
   if (keys.length === 0) {
     return fail("GEMINI_API_KEY is not set on the server.", 500);

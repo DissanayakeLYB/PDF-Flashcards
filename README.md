@@ -1,8 +1,8 @@
 # PDF Flashcards
 
 Upload one PDF, get flashcards from Gemini, and study them on the same page.
-Decks are saved in your browser's localStorage. Built for one user, works on a
-phone.
+Decks are saved in your browser's localStorage and can be exported as CSV, JSON
+or a printable PDF. Built for one user, works on a phone, no sign-in.
 
 ## Setup
 
@@ -23,7 +23,6 @@ phone.
    | `GEMINI_API_KEY` | yes | Create one in [Google AI Studio](https://aistudio.google.com/apikey). Server only, never sent to the browser. |
    | `GEMINI_API_KEY_2` | no | Backup key, tried automatically when the first is rejected or rate limited. |
    | `GEMINI_MODEL` | no | Defaults to `gemini-3.6-flash`. |
-   | `APP_PASSWORD` | yes | The password for the first screen. |
 
 3. Start the app:
 
@@ -56,18 +55,20 @@ npm run lint    # eslint
    with `STATIC_BUILD_NO_OUT_DIR`, set **Settings → Framework Preset** to Next.js
    and clear the Output Directory override.
 3. Before the first deploy, or right after it, open **Settings → Environment
-   Variables** and add `GEMINI_API_KEY`, `APP_PASSWORD`, and optionally
-   `GEMINI_API_KEY_2` (fallback key) and `GEMINI_MODEL` for the Production (and
-   Preview) environments.
+   Variables** and add `GEMINI_API_KEY`, and optionally `GEMINI_API_KEY_2`
+   (fallback key) and `GEMINI_MODEL` for the Production (and Preview)
+   environments.
 4. Redeploy so the variables are picked up, then open the deployment URL on your
-   phone and enter your password.
+   phone.
 
 Notes for deployment: uploads are limited to 4 MB and generation is capped at 60
 seconds per request (Vercel's Hobby limit). Decks live in the browser, so they do
-not sync between devices.
+not sync between devices. There is no password: anyone who finds the URL can
+generate cards on your Gemini key, so keep the URL to yourself or enable Vercel
+Deployment Protection in the project settings.
 
 ## API
 
 `POST /api/generate` accepts multipart form data with `file` (PDF, max 4 MB) and
 `count` (5–50, default 20) and returns `{ "cards": [{ "front", "back" }] }`. It
-requires the session cookie set by `POST /api/auth` with the app password.
+uses `GEMINI_API_KEY`, falling back to `GEMINI_API_KEY_2`.

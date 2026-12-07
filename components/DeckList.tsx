@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { exportCsv, exportJson } from "@/lib/decks";
+import { exportPdf } from "@/lib/pdf";
 import type { Deck } from "@/lib/types";
 
 type Props = {
@@ -106,6 +107,13 @@ export default function DeckList({ decks, onOpen, onRename, onDelete, onNew }: P
                     className="min-h-9 rounded-lg border border-line px-3 font-medium"
                   >
                     CSV
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => exportPdf(deck)}
+                    className="min-h-9 rounded-lg border border-line px-3 font-medium"
+                  >
+                    PDF
                   </button>
                   <button
                     type="button"
