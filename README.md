@@ -51,10 +51,14 @@ npm run lint    # eslint
 
 1. Push this repository to GitHub.
 2. In [Vercel](https://vercel.com/new), import the repository. The defaults are fine
-   (framework: Next.js).
+   (framework: Next.js). `vercel.json` pins the framework to Next.js, so a project
+   imported with the "Other" preset still builds correctly. If a deployment fails
+   with `STATIC_BUILD_NO_OUT_DIR`, set **Settings → Framework Preset** to Next.js
+   and clear the Output Directory override.
 3. Before the first deploy, or right after it, open **Settings → Environment
    Variables** and add `GEMINI_API_KEY`, `APP_PASSWORD`, and optionally
-   `GEMINI_MODEL` for the Production (and Preview) environments.
+   `GEMINI_API_KEY_2` (fallback key) and `GEMINI_MODEL` for the Production (and
+   Preview) environments.
 4. Redeploy so the variables are picked up, then open the deployment URL on your
    phone and enter your password.
 
