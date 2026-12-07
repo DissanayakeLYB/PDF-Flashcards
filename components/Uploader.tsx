@@ -25,9 +25,15 @@ export default function Uploader({ apiKey, onEditKey, onGenerated }: Props) {
   const inputRef = useRef<HTMLInputElement>(null);
   const cancelled = useRef(false);
   const inFlight = useRef<AbortController | null>(null);
+  const progressRef = useRef<HTMLDivElement>(null);
 
   // Leaving the screen mid-run must not keep requesting cards.
   useEffect(() => () => inFlight.current?.abort(), []);
+
+  // On a phone the progress and its Cancel button sit below the fold.
+  useEffect(() => {
+    if (busy) progressRef.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  }, [busy]);
 
   function choose(next: File | null) {
     setError(null);
@@ -219,7 +225,7 @@ export default function Uploader({ apiKey, onEditKey, onGenerated }: Props) {
       </button>
 
       {busy ? (
-        <div className="flex flex-col gap-2">
+        <div ref={progressRef} className="flex flex-col gap-2">
           <div
             role="progressbar"
             aria-valuemin={0}

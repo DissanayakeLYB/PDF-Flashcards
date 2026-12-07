@@ -54,12 +54,12 @@ export default function ApiKey({ initial = "", onSave, onCancel }: Props) {
           />
         </label>
 
-        <label className="flex items-center gap-2 text-sm text-muted">
+        <label className="flex min-h-11 cursor-pointer items-center gap-3 text-sm text-muted">
           <input
             type="checkbox"
             checked={show}
             onChange={(event) => setShow(event.target.checked)}
-            className="size-4 accent-current"
+            className="size-5 accent-current"
           />
           Show key
         </label>

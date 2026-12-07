@@ -239,9 +239,8 @@ export default function StudyView({ cards, title, reviews, onMark, onExit }: Pro
         style={{ perspective: "1200px" }}
       >
         <div
-          className="relative w-full"
+          className="relative mx-auto h-[min(48dvh,24rem)] w-full max-w-3xl lg:h-[min(44dvh,26rem)]"
           style={{
-            height: "min(48dvh, 24rem)",
             transformStyle: "preserve-3d",
             transition: "transform 450ms cubic-bezier(0.2, 0.8, 0.2, 1)",
             transform: flipped ? "rotateY(180deg)" : "rotateY(0deg)",

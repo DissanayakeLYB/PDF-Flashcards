@@ -148,7 +148,7 @@ export default function DeckList({
                   </button>
                 )}
 
-                <div className="mt-4 flex flex-wrap gap-2 text-sm">
+                <div className="mt-4 grid grid-cols-3 gap-2 text-sm">
                   <button
                     type="button"
                     onClick={() => onOpen(deck)}
