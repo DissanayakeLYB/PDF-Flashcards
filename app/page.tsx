@@ -46,7 +46,7 @@ export default function Home() {
   const studying = view.kind === "study" ? decks.find((deck) => deck.id === view.deckId) : undefined;
 
   return (
-    <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col px-5 py-6">
+    <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col px-5 pt-8 pb-10 sm:max-w-2xl sm:px-8 sm:pt-12">
       {!loaded ? (
         <p className="text-sm text-muted">Loading…</p>
       ) : view.kind === "key" || !apiKey ? (

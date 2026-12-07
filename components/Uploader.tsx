@@ -67,10 +67,10 @@ export default function Uploader({ apiKey, onEditKey, onGenerated }: Props) {
   }
 
   return (
-    <div className="flex w-full flex-col gap-5">
-      <div className="flex flex-col gap-1">
-        <h1 className="text-2xl font-semibold tracking-tight">New deck</h1>
-        <p className="text-sm text-muted">One PDF in, a deck of flashcards out.</p>
+    <div className="flex w-full flex-col gap-6">
+      <div className="flex flex-col gap-2">
+        <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">New deck</h1>
+        <p className="text-base text-muted">One PDF in, a deck of flashcards out.</p>
       </div>
 
       <div
@@ -84,8 +84,8 @@ export default function Uploader({ apiKey, onEditKey, onGenerated }: Props) {
           setDragging(false);
           choose(event.dataTransfer.files?.[0] ?? null);
         }}
-        className={`rounded-2xl border-2 border-dashed p-6 text-center transition ${
-          dragging ? "border-accent bg-accent-soft" : "border-line bg-surface"
+        className={`rounded-2xl border-2 border-dashed p-6 text-center transition sm:p-8 ${
+          dragging ? "border-accent bg-accent-soft" : "border-line bg-surface hover:border-accent/40"
         }`}
       >
         <input
@@ -98,15 +98,15 @@ export default function Uploader({ apiKey, onEditKey, onGenerated }: Props) {
         <button
           type="button"
           onClick={() => inputRef.current?.click()}
-          className="flex w-full flex-col items-center gap-2 rounded-xl py-6"
+          className="flex w-full flex-col items-center gap-3 rounded-xl py-8"
         >
-          <span className="text-2xl" aria-hidden>
+          <span className="text-4xl" aria-hidden>
             📄
           </span>
-          <span className="text-base font-medium">
+          <span className="text-lg font-medium">
             {file ? "Choose a different PDF" : "Tap to choose a PDF"}
           </span>
-          <span className="text-sm text-muted">or drag and drop it here · max 4 MB</span>
+          <span className="text-base text-muted">or drag and drop it here · max 4 MB</span>
         </button>
         {file ? (
           <p className="mt-3 truncate rounded-lg bg-accent-soft px-3 py-2 text-sm font-medium break-all">
@@ -115,8 +115,8 @@ export default function Uploader({ apiKey, onEditKey, onGenerated }: Props) {
         ) : null}
       </div>
 
-      <label className="flex items-center justify-between gap-4 rounded-2xl border border-line bg-surface px-4 py-3">
-        <span className="text-sm font-medium">Number of cards</span>
+      <label className="flex items-center justify-between gap-4 rounded-2xl border border-line bg-surface px-5 py-4 shadow-sm">
+        <span className="text-base font-medium">Number of cards</span>
         <input
           type="number"
           min={5}
@@ -125,7 +125,7 @@ export default function Uploader({ apiKey, onEditKey, onGenerated }: Props) {
           value={count}
           onChange={(event) => setCount(Number(event.target.value))}
           onBlur={() => setCount((value) => Math.min(50, Math.max(5, Math.round(value) || 20)))}
-          className="h-11 w-20 rounded-lg border border-line bg-canvas px-3 text-center text-base text-ink outline-none focus:border-accent"
+          className="h-12 w-20 rounded-lg border border-line bg-canvas px-3 text-center text-base text-ink outline-none transition focus:border-accent focus:ring-4 focus:ring-accent/15"
         />
       </label>
 
@@ -144,7 +144,7 @@ export default function Uploader({ apiKey, onEditKey, onGenerated }: Props) {
         type="button"
         onClick={generate}
         disabled={!file || busy}
-        className="flex min-h-14 items-center justify-center gap-2 rounded-xl bg-accent px-4 text-base font-semibold text-accent-ink transition active:scale-[0.99] disabled:opacity-50"
+        className="flex min-h-16 items-center justify-center gap-2 rounded-xl bg-accent px-5 text-lg font-semibold text-accent-ink shadow-sm transition hover:brightness-105 active:scale-[0.99] disabled:opacity-50 disabled:hover:brightness-100"
       >
         {busy ? (
           <>

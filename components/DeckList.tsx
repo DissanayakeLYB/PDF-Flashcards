@@ -19,34 +19,37 @@ export default function DeckList({ decks, onOpen, onRename, onDelete, onNew, onE
   const [draft, setDraft] = useState("");
 
   return (
-    <div className="flex flex-1 flex-col gap-5">
-      <header className="flex items-center justify-between gap-3">
+    <div className="flex flex-1 flex-col gap-6">
+      <header className="flex items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Your decks</h1>
-          <p className="text-sm text-muted">
+          <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">Your decks</h1>
+          <p className="mt-1 text-base text-muted">
             {decks.length === 0 ? "Saved on this device" : `${decks.length} saved on this device`}
           </p>
         </div>
         <button
           type="button"
           onClick={onNew}
-          className="min-h-11 shrink-0 rounded-xl bg-accent px-4 text-sm font-semibold text-accent-ink active:scale-[0.99]"
+          className="min-h-12 shrink-0 rounded-xl bg-accent px-5 text-base font-semibold text-accent-ink shadow-sm transition hover:brightness-105 active:scale-[0.99]"
         >
           New deck
         </button>
       </header>
 
       {decks.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-line p-8 text-center">
-          <p className="font-medium">No decks yet</p>
-          <p className="mt-1 text-sm text-muted">Upload a PDF to make your first deck.</p>
+        <div className="rounded-2xl border border-dashed border-line bg-surface/60 p-10 text-center">
+          <p className="text-lg font-medium">No decks yet</p>
+          <p className="mt-2 text-base text-muted">Upload a PDF to make your first deck.</p>
         </div>
       ) : (
-        <ul className="flex flex-col gap-3">
+        <ul className="grid gap-4 sm:grid-cols-2">
           {decks.map((deck) => {
             const editing = editingId === deck.id;
             return (
-              <li key={deck.id} className="rounded-2xl border border-line bg-surface p-4">
+              <li
+                key={deck.id}
+                className="rounded-2xl border border-line bg-surface p-5 shadow-sm transition hover:border-accent/40 hover:shadow-md"
+              >
                 {editing ? (
                   <form
                     className="flex gap-2"
@@ -76,7 +79,7 @@ export default function DeckList({ decks, onOpen, onRename, onDelete, onNew, onE
                     onClick={() => onOpen(deck)}
                     className="flex w-full flex-col gap-1 text-left"
                   >
-                    <span className="font-semibold break-words">{deck.name}</span>
+                    <span className="text-lg font-semibold break-words">{deck.name}</span>
                     <span className="text-sm text-muted">
                       {deck.cards.length} card{deck.cards.length === 1 ? "" : "s"} ·{" "}
                       {new Date(deck.createdAt).toLocaleDateString()}
@@ -84,11 +87,11 @@ export default function DeckList({ decks, onOpen, onRename, onDelete, onNew, onE
                   </button>
                 )}
 
-                <div className="mt-3 flex flex-wrap gap-2 text-sm">
+                <div className="mt-4 flex flex-wrap gap-2 text-sm">
                   <button
                     type="button"
                     onClick={() => onOpen(deck)}
-                    className="min-h-9 rounded-lg border border-line px-3 font-medium"
+                    className="min-h-10 rounded-lg bg-accent-soft px-3.5 font-semibold text-ink transition hover:brightness-95"
                   >
                     Study
                   </button>
@@ -98,28 +101,28 @@ export default function DeckList({ decks, onOpen, onRename, onDelete, onNew, onE
                       setEditingId(deck.id);
                       setDraft(deck.name);
                     }}
-                    className="min-h-9 rounded-lg border border-line px-3 font-medium"
+                    className="min-h-10 rounded-lg border border-line px-3.5 font-medium transition hover:border-accent/40"
                   >
                     Rename
                   </button>
                   <button
                     type="button"
                     onClick={() => exportCsv(deck)}
-                    className="min-h-9 rounded-lg border border-line px-3 font-medium"
+                    className="min-h-10 rounded-lg border border-line px-3.5 font-medium transition hover:border-accent/40"
                   >
                     CSV
                   </button>
                   <button
                     type="button"
                     onClick={() => exportPdf(deck)}
-                    className="min-h-9 rounded-lg border border-line px-3 font-medium"
+                    className="min-h-10 rounded-lg border border-line px-3.5 font-medium transition hover:border-accent/40"
                   >
                     PDF
                   </button>
                   <button
                     type="button"
                     onClick={() => exportJson(deck)}
-                    className="min-h-9 rounded-lg border border-line px-3 font-medium"
+                    className="min-h-10 rounded-lg border border-line px-3.5 font-medium transition hover:border-accent/40"
                   >
                     JSON
                   </button>
@@ -130,7 +133,7 @@ export default function DeckList({ decks, onOpen, onRename, onDelete, onNew, onE
                         onDelete(deck.id);
                       }
                     }}
-                    className="min-h-9 rounded-lg px-3 font-medium text-red-600 dark:text-red-400"
+                    className="min-h-10 rounded-lg px-3.5 font-medium text-red-600 transition hover:bg-red-500/10 dark:text-red-400"
                   >
                     Delete
                   </button>
@@ -144,7 +147,7 @@ export default function DeckList({ decks, onOpen, onRename, onDelete, onNew, onE
       <button
         type="button"
         onClick={onEditKey}
-        className="mt-auto self-start py-2 text-sm text-muted underline-offset-4 hover:underline"
+        className="mt-auto self-start py-2 text-sm text-muted underline-offset-4 transition hover:text-ink hover:underline"
       >
         Gemini API key
       </button>

@@ -37,13 +37,32 @@
 
 html {
   -webkit-text-size-adjust: 100%;
+  /* Nudges every rem-based size up a little: the whole UI reads bigger. */
+  font-size: 17px;
 }
 
 body {
-  background: var(--canvas);
+  background:
+    radial-gradient(
+      70rem 30rem at 50% -12rem,
+      color-mix(in oklab, var(--accent) 10%, transparent),
+      transparent 70%
+    ),
+    var(--canvas);
+  background-repeat: no-repeat;
   color: var(--ink);
   font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   text-wrap: pretty;
+}
+
+::selection {
+  background: var(--accent-soft);
+  color: var(--ink);
+}
+
+button,
+a {
+  -webkit-tap-highlight-color: transparent;
 }
 
 @media (prefers-reduced-motion: reduce) {

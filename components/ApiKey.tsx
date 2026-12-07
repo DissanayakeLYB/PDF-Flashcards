@@ -24,10 +24,12 @@ export default function ApiKey({ initial = "", onSave, onCancel }: Props) {
   }
 
   return (
-    <div className="flex flex-1 flex-col justify-center gap-6">
-      <div className="flex flex-col gap-1">
-        <h1 className="text-2xl font-semibold tracking-tight">Your Gemini API key</h1>
-        <p className="text-sm text-muted">
+    <div className="mx-auto flex w-full max-w-lg flex-1 flex-col justify-center gap-7">
+      <div className="flex flex-col gap-2">
+        <h1 className="text-3xl font-semibold tracking-tight text-balance sm:text-4xl">
+          Your Gemini API key
+        </h1>
+        <p className="text-base leading-relaxed text-muted">
           Saved only in this browser&apos;s localStorage and sent with each request to make
           flashcards. It is never written to a database or the repository.
         </p>
@@ -35,7 +37,7 @@ export default function ApiKey({ initial = "", onSave, onCancel }: Props) {
 
       <form onSubmit={submit} className="flex flex-col gap-4">
         <label className="flex flex-col gap-2">
-          <span className="text-sm font-medium">API key</span>
+          <span className="text-base font-medium">API key</span>
           <input
             autoFocus
             type={show ? "text" : "password"}
@@ -48,7 +50,7 @@ export default function ApiKey({ initial = "", onSave, onCancel }: Props) {
             autoComplete="off"
             autoCapitalize="off"
             spellCheck={false}
-            className="min-h-12 w-full rounded-xl border border-line bg-surface px-4 font-mono text-sm outline-none focus:border-accent"
+            className="min-h-14 w-full rounded-xl border border-line bg-surface px-4 font-mono text-base shadow-sm outline-none transition focus:border-accent focus:ring-4 focus:ring-accent/15"
           />
         </label>
 
@@ -71,7 +73,7 @@ export default function ApiKey({ initial = "", onSave, onCancel }: Props) {
         <button
           type="submit"
           disabled={!value.trim()}
-          className="flex min-h-14 items-center justify-center rounded-xl bg-accent px-4 text-base font-semibold text-accent-ink transition active:scale-[0.99] disabled:opacity-50"
+          className="flex min-h-16 items-center justify-center rounded-xl bg-accent px-5 text-lg font-semibold text-accent-ink shadow-sm transition hover:brightness-105 active:scale-[0.99] disabled:opacity-50 disabled:hover:brightness-100"
         >
           Save key
         </button>
@@ -91,7 +93,7 @@ export default function ApiKey({ initial = "", onSave, onCancel }: Props) {
         href="https://aistudio.google.com/apikey"
         target="_blank"
         rel="noreferrer"
-        className="text-sm text-muted underline underline-offset-4"
+        className="text-base text-muted underline underline-offset-4"
       >
         Get a key from Google AI Studio
       </a>

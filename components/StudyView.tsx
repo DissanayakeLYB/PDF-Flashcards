@@ -74,18 +74,18 @@ export default function StudyView({ cards, title, onExit }: Props) {
     return (
       <div className="flex flex-1 flex-col gap-6">
         <header className="flex flex-col gap-1">
-          <p className="text-sm text-muted">Summary</p>
-          <h1 className="text-2xl font-semibold tracking-tight break-words">{title}</h1>
+          <p className="text-base text-muted">Summary</p>
+          <h1 className="text-3xl font-semibold tracking-tight break-words">{title}</h1>
         </header>
 
-        <div className="grid grid-cols-2 gap-3">
-          <div className="rounded-2xl border border-line bg-surface p-4">
-            <p className="text-3xl font-semibold">{known}</p>
-            <p className="text-sm text-muted">Know it</p>
+        <div className="grid grid-cols-2 gap-4">
+          <div className="rounded-2xl border border-line bg-surface p-5 shadow-sm">
+            <p className="text-4xl font-semibold">{known}</p>
+            <p className="mt-1 text-base text-muted">Know it</p>
           </div>
-          <div className="rounded-2xl border border-line bg-surface p-4">
-            <p className="text-3xl font-semibold">{review}</p>
-            <p className="text-sm text-muted">Review again</p>
+          <div className="rounded-2xl border border-line bg-surface p-5 shadow-sm">
+            <p className="text-4xl font-semibold">{review}</p>
+            <p className="mt-1 text-base text-muted">Review again</p>
           </div>
         </div>
 
@@ -93,19 +93,19 @@ export default function StudyView({ cards, title, onExit }: Props) {
           <button
             type="button"
             onClick={restudyReview}
-            className="min-h-14 rounded-xl bg-accent px-4 text-base font-semibold text-accent-ink active:scale-[0.99]"
+            className="min-h-16 rounded-xl bg-accent px-5 text-lg font-semibold text-accent-ink shadow-sm transition hover:brightness-105 active:scale-[0.99]"
           >
             Restudy {review} card{review === 1 ? "" : "s"}
           </button>
         ) : (
-          <p className="text-sm text-muted">You knew every card in this round.</p>
+          <p className="text-base text-muted">You knew every card in this round.</p>
         )}
 
         <div className="mt-auto flex flex-col gap-3">
           <button
             type="button"
             onClick={onExit}
-            className="min-h-12 rounded-xl border border-line px-4 font-medium"
+            className="min-h-14 rounded-xl border border-line bg-surface px-4 text-base font-medium transition hover:border-accent/40"
           >
             Back to decks
           </button>
@@ -118,21 +118,21 @@ export default function StudyView({ cards, title, onExit }: Props) {
     <div className="flex flex-1 flex-col gap-4">
       <header className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <h1 className="truncate text-base font-semibold">{title}</h1>
-          <p className="text-sm text-muted">
+          <h1 className="truncate text-lg font-semibold">{title}</h1>
+          <p className="text-base text-muted">
             {index + 1} / {total}
           </p>
         </div>
         <button
           type="button"
           onClick={onExit}
-          className="shrink-0 rounded-lg px-2 py-1 text-sm text-muted underline-offset-2 hover:underline"
+          className="min-h-10 shrink-0 rounded-lg px-3 text-base text-muted transition hover:text-ink"
         >
           Close
         </button>
       </header>
 
-      <div className="h-1 w-full overflow-hidden rounded-full bg-line">
+      <div className="h-1.5 w-full overflow-hidden rounded-full bg-line">
         <div
           className="h-full rounded-full bg-accent transition-[width] duration-300"
           style={{ width: `${((index + (flipped ? 0.5 : 0)) / total) * 100}%` }}
@@ -164,21 +164,21 @@ export default function StudyView({ cards, title, onExit }: Props) {
         <div
           className="relative w-full"
           style={{
-            height: "min(46dvh, 20rem)",
+            height: "min(48dvh, 24rem)",
             transformStyle: "preserve-3d",
             transition: "transform 450ms cubic-bezier(0.2, 0.8, 0.2, 1)",
             transform: flipped ? "rotateY(180deg)" : "rotateY(0deg)",
           }}
         >
           <div
-            className="absolute inset-0 flex flex-col items-center justify-center gap-3 overflow-y-auto rounded-2xl border border-line bg-surface p-6 text-center shadow-sm"
+            className="absolute inset-0 flex flex-col items-center justify-center gap-3 overflow-y-auto rounded-3xl border border-line bg-surface p-7 text-center shadow-md"
             style={{ backfaceVisibility: "hidden", WebkitBackfaceVisibility: "hidden" }}
           >
             <span className="text-xs font-medium tracking-[0.2em] text-muted uppercase">Front</span>
-            <p className="text-xl font-medium text-balance sm:text-2xl">{card.front}</p>
+            <p className="text-2xl font-medium text-balance sm:text-3xl">{card.front}</p>
           </div>
           <div
-            className="absolute inset-0 flex flex-col items-center justify-center gap-3 overflow-y-auto rounded-2xl border border-accent bg-accent-soft p-6 text-center"
+            className="absolute inset-0 flex flex-col items-center justify-center gap-3 overflow-y-auto rounded-3xl border border-accent bg-accent-soft p-7 text-center shadow-md"
             style={{
               backfaceVisibility: "hidden",
               WebkitBackfaceVisibility: "hidden",
@@ -186,26 +186,26 @@ export default function StudyView({ cards, title, onExit }: Props) {
             }}
           >
             <span className="text-xs font-medium tracking-[0.2em] text-muted uppercase">Back</span>
-            <p className="text-lg leading-relaxed text-pretty sm:text-xl">{card.back}</p>
+            <p className="text-xl leading-relaxed text-pretty sm:text-2xl">{card.back}</p>
           </div>
         </div>
       </button>
 
-      <p className="text-center text-sm text-muted">Tap the card to flip · swipe to move</p>
+      <p className="text-center text-base text-muted">Tap the card to flip · swipe to move</p>
 
       <div className="mt-auto flex flex-col gap-3">
         <div className="grid grid-cols-2 gap-3">
           <button
             type="button"
             onClick={() => mark("review")}
-            className="min-h-14 rounded-xl border border-line bg-surface px-4 text-base font-semibold active:scale-[0.99]"
+            className="min-h-16 rounded-xl border border-line bg-surface px-4 text-base font-semibold shadow-sm transition hover:border-accent/40 active:scale-[0.99]"
           >
             Review again
           </button>
           <button
             type="button"
             onClick={() => mark("know")}
-            className="min-h-14 rounded-xl bg-accent px-4 text-base font-semibold text-accent-ink active:scale-[0.99]"
+            className="min-h-16 rounded-xl bg-accent px-4 text-base font-semibold text-accent-ink shadow-sm transition hover:brightness-105 active:scale-[0.99]"
           >
             Know it
           </button>
@@ -215,14 +215,14 @@ export default function StudyView({ cards, title, onExit }: Props) {
             type="button"
             onClick={() => goTo(index - 1)}
             disabled={index === 0}
-            className="min-h-12 rounded-xl border border-line px-4 text-sm font-medium disabled:opacity-40"
+            className="min-h-12 rounded-xl border border-line px-4 text-base font-medium transition hover:border-accent/40 disabled:opacity-40 disabled:hover:border-line"
           >
             Previous
           </button>
           <button
             type="button"
             onClick={() => (index + 1 >= total ? finish() : goTo(index + 1))}
-            className="min-h-12 rounded-xl border border-line px-4 text-sm font-medium"
+            className="min-h-12 rounded-xl border border-line px-4 text-base font-medium transition hover:border-accent/40"
           >
             Next
           </button>
@@ -230,7 +230,7 @@ export default function StudyView({ cards, title, onExit }: Props) {
         <button
           type="button"
           onClick={shuffle}
-          className="min-h-11 rounded-xl px-4 text-sm font-medium text-muted underline-offset-4 hover:underline"
+          className="min-h-11 rounded-xl px-4 text-sm font-medium text-muted underline-offset-4 transition hover:text-ink hover:underline"
         >
           Shuffle
         </button>
