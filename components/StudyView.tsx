@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { dueIndices } from "@/lib/reviews";
 import type { Card, Reviews } from "@/lib/types";
 
@@ -89,6 +89,37 @@ export default function StudyView({ cards, title, reviews, onMark, onExit }: Pro
     setFinished(false);
   }
 
+  // Space flips the card; the arrow keys move. A focused button is left alone so
+  // Space still presses it, which is how the card itself flips when tabbed to.
+  useEffect(() => {
+    if (finished) return;
+
+    function onKey(event: KeyboardEvent) {
+      const target = event.target as HTMLElement | null;
+      if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable)) {
+        return;
+      }
+
+      if (event.key === " ") {
+        if (target?.tagName === "BUTTON") return;
+        event.preventDefault();
+        setFlipped((value) => !value);
+      } else if (event.key === "ArrowLeft") {
+        event.preventDefault();
+        goTo(index - 1);
+      } else if (event.key === "ArrowRight") {
+        event.preventDefault();
+        if (index + 1 >= total) finish();
+        else goTo(index + 1);
+      }
+    }
+
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+    // finish/goTo only touch state setters, so the latest index is all this needs.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [finished, index, total]);
+
   const known = order.filter((cardIndex) => marks[cardIndex] === "know").length;
   const review = order.filter((cardIndex) => marks[cardIndex] === "review").length;
 
@@ -170,7 +201,15 @@ export default function StudyView({ cards, title, reviews, onMark, onExit }: Pro
         </button>
       </header>
 
-      <div className="h-1.5 w-full overflow-hidden rounded-full bg-line">
+      <div
+        role="progressbar"
+        aria-label="Cards studied"
+        aria-valuemin={0}
+        aria-valuemax={total}
+        aria-valuenow={index + 1}
+        aria-valuetext={`Card ${index + 1} of ${total}`}
+        className="h-1.5 w-full overflow-hidden rounded-full bg-line"
+      >
         <div
           className="h-full rounded-full bg-accent transition-[width] duration-300"
           style={{ width: `${((index + (flipped ? 0.5 : 0)) / total) * 100}%` }}
@@ -230,6 +269,7 @@ export default function StudyView({ cards, title, reviews, onMark, onExit }: Pro
       </button>
 
       <p className="text-center text-base text-muted">Tap the card to flip · swipe to move</p>
+      <p className="hidden text-center text-sm text-muted sm:block">Space flips · ← → move</p>
 
       <div className="mt-auto flex flex-col gap-3">
         <div className="grid grid-cols-2 gap-3">
