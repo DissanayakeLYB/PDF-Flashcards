@@ -1,7 +1,7 @@
 "use client";
 
-import { useState } from "react";
-import { exportCsv, exportJson } from "@/lib/decks";
+import { useRef, useState } from "react";
+import { exportCsv, exportJson, readImportedDeck } from "@/lib/decks";
 import { exportPdf } from "@/lib/pdf";
 import type { Deck } from "@/lib/types";
 
@@ -11,29 +11,85 @@ type Props = {
   onRename: (id: string, name: string) => void;
   onDelete: (id: string) => void;
   onNew: () => void;
+  onImport: (deck: Deck) => void;
   onEditKey: () => void;
 };
 
-export default function DeckList({ decks, onOpen, onRename, onDelete, onNew, onEditKey }: Props) {
+export default function DeckList({
+  decks,
+  onOpen,
+  onRename,
+  onDelete,
+  onNew,
+  onImport,
+  onEditKey,
+}: Props) {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [draft, setDraft] = useState("");
+  const [importError, setImportError] = useState<string | null>(null);
+  const importRef = useRef<HTMLInputElement>(null);
+
+  async function importFile(file: File | null) {
+    if (!file) return;
+    setImportError(null);
+
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(await file.text());
+    } catch {
+      setImportError("That file is not JSON. Choose a JSON file exported from this app.");
+      return;
+    }
+
+    const deck = readImportedDeck(parsed);
+    if (!deck) {
+      setImportError("That file does not look like a deck. Choose a JSON file exported from this app.");
+      return;
+    }
+    onImport(deck);
+  }
 
   return (
     <div className="flex flex-1 flex-col gap-6">
-      <header className="flex items-center justify-between gap-4">
+      <header className="flex flex-col gap-4">
         <div>
           <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">Your decks</h1>
           <p className="mt-1 text-base text-muted">
             {decks.length === 0 ? "Saved on this device" : `${decks.length} saved on this device`}
           </p>
         </div>
-        <button
-          type="button"
-          onClick={onNew}
-          className="min-h-12 shrink-0 rounded-xl bg-accent px-5 text-base font-semibold text-accent-ink shadow-sm transition hover:brightness-105 active:scale-[0.99]"
-        >
-          New deck
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={onNew}
+            className="min-h-12 rounded-xl bg-accent px-5 text-base font-semibold text-accent-ink shadow-sm transition hover:brightness-105 active:scale-[0.99]"
+          >
+            New deck
+          </button>
+          <input
+            ref={importRef}
+            type="file"
+            accept="application/json,.json"
+            className="sr-only"
+            onChange={(event) => {
+              const file = event.target.files?.[0] ?? null;
+              event.target.value = "";
+              void importFile(file);
+            }}
+          />
+          <button
+            type="button"
+            onClick={() => importRef.current?.click()}
+            className="min-h-12 rounded-xl border border-line bg-surface px-5 text-base font-medium transition hover:border-accent/40"
+          >
+            Import deck
+          </button>
+        </div>
+        {importError ? (
+          <p role="alert" className="rounded-xl bg-red-500/10 px-4 py-3 text-sm text-red-600 dark:text-red-400">
+            {importError}
+          </p>
+        ) : null}
       </header>
 
       {decks.length === 0 ? (

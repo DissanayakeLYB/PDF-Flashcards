@@ -3,8 +3,9 @@
 Upload one PDF, get flashcards from Gemini, and study them on the same page.
 On first launch the app asks for your own Gemini API key and keeps it in
 localStorage, so it stays on the device you enter it on. Decks are saved in
-localStorage too and can be exported as CSV, JSON or a printable PDF. Built for
-one user, works on a phone, no sign-in.
+localStorage too and can be exported as CSV, JSON or a printable PDF; a JSON
+export can be imported again with **Import deck**, which is how a deck moves to
+a new browser or phone. Built for one user, works on a phone, no sign-in.
 
 ## Setup
 

@@ -142,6 +142,7 @@ export default function Home() {
             )
           }
           onDelete={(id) => persist(decks.filter((deck) => deck.id !== id))}
+          onImport={(deck) => persist([deck, ...decks], deck)}
           onEditKey={() => setView({ kind: "key" })}
         />
       )}

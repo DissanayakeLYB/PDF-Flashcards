@@ -1,3 +1,4 @@
+import { parseCards } from "./cards";
 import type { Card, Deck } from "./types";
 
 const KEY = "pdf-flashcards.decks.v1";
@@ -44,6 +45,38 @@ export function saveDecks(decks: Deck[]): boolean {
     // Storage can be full or blocked; the decks still work for this session.
     return false;
   }
+}
+
+/**
+ * Reads a deck from an exported JSON file (or a bare list of cards).
+ * Returns null when the content is not a deck this app can use.
+ */
+export function readImportedDeck(raw: unknown): Deck | null {
+  if (!raw || typeof raw !== "object") return null;
+
+  const source = raw as { name?: unknown; createdAt?: unknown; cards?: unknown };
+  const list = Array.isArray(raw) ? raw : Array.isArray(source.cards) ? source.cards : null;
+  if (!list) return null;
+
+  let cards: Card[];
+  try {
+    cards = parseCards(list);
+  } catch {
+    return null;
+  }
+
+  const name =
+    !Array.isArray(raw) && typeof source.name === "string" && source.name.trim() !== ""
+      ? source.name.trim().slice(0, 200)
+      : "Imported deck";
+
+  const deck = makeDeck(name, cards);
+  const createdAt = !Array.isArray(raw) ? source.createdAt : undefined;
+  if (typeof createdAt === "string" && !Number.isNaN(Date.parse(createdAt))) {
+    deck.createdAt = createdAt;
+  }
+
+  return deck;
 }
 
 export function makeDeck(name: string, cards: Card[]): Deck {
