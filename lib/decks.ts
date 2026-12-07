@@ -35,11 +35,14 @@ export function loadDecks(): Deck[] {
   }
 }
 
-export function saveDecks(decks: Deck[]): void {
+/** Returns false when the browser refused the write, so the caller can warn. */
+export function saveDecks(decks: Deck[]): boolean {
   try {
     window.localStorage.setItem(KEY, JSON.stringify(decks));
+    return true;
   } catch {
-    // Storage can be full or blocked; the app still works for this session.
+    // Storage can be full or blocked; the decks still work for this session.
+    return false;
   }
 }
 

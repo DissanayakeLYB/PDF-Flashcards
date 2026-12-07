@@ -5,8 +5,9 @@ import ApiKey from "@/components/ApiKey";
 import DeckList from "@/components/DeckList";
 import StudyView from "@/components/StudyView";
 import Uploader from "@/components/Uploader";
-import { loadDecks, makeDeck, saveDecks } from "@/lib/decks";
+import { exportJson, loadDecks, makeDeck, saveDecks } from "@/lib/decks";
 import { loadApiKey, saveApiKey } from "@/lib/keys";
+import { exportPdf } from "@/lib/pdf";
 import type { Deck } from "@/lib/types";
 
 type View = { kind: "decks" } | { kind: "upload" } | { kind: "key" } | { kind: "study"; deckId: string };
@@ -16,6 +17,8 @@ export default function Home() {
   const [apiKey, setApiKey] = useState("");
   const [loaded, setLoaded] = useState(false);
   const [view, setView] = useState<View>({ kind: "decks" });
+  // A deck the browser would not store, so the only copy is in this tab.
+  const [unsaved, setUnsaved] = useState<{ deck?: Deck } | null>(null);
 
   useEffect(() => {
     // Decks and the key live in localStorage, so they can only be read in the browser.
@@ -26,15 +29,16 @@ export default function Home() {
     })();
   }, []);
 
-  function persist(next: Deck[]) {
+  function persist(next: Deck[], failedDeck?: Deck) {
     setDecks(next);
-    saveDecks(next);
+    // localStorage is the only copy, so a refused write must be visible.
+    setUnsaved(saveDecks(next) ? null : { deck: failedDeck });
   }
 
   function addDeck(name: string, cards: Deck["cards"], partial = false) {
     // Gemini stopped early: name the deck so the missing cards are obvious.
     const deck = makeDeck(partial ? `${name} (${cards.length} cards, stopped early)` : name, cards);
-    persist([deck, ...decks]);
+    persist([deck, ...decks], deck);
     setView({ kind: "study", deckId: deck.id });
   }
 
@@ -45,9 +49,55 @@ export default function Home() {
   }
 
   const studying = view.kind === "study" ? decks.find((deck) => deck.id === view.deckId) : undefined;
+  const lostDeck = unsaved?.deck;
 
   return (
     <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col px-5 pt-8 pb-10 sm:max-w-2xl sm:px-8 sm:pt-12">
+      {unsaved ? (
+        <div
+          role="alert"
+          className="mb-6 flex flex-col gap-3 rounded-2xl border border-red-500/40 bg-red-500/10 p-4 shadow-sm"
+        >
+          <div className="flex flex-col gap-1">
+            <p className="text-base font-semibold text-red-700 dark:text-red-300">
+              {lostDeck ? "This deck could not be saved" : "Your last change could not be saved"}
+            </p>
+            <p className="text-sm text-muted">
+              {lostDeck
+                ? "This browser's storage for the site is full, so this deck exists only in this tab. Download it now, or delete a deck to free space."
+                : "This browser's storage for the site is full. Delete a deck to free space, then try again."}
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {lostDeck ? (
+              <>
+                <button
+                  type="button"
+                  onClick={() => exportPdf(lostDeck)}
+                  className="min-h-11 rounded-lg bg-surface px-4 text-sm font-semibold shadow-sm transition hover:brightness-95"
+                >
+                  Download PDF
+                </button>
+                <button
+                  type="button"
+                  onClick={() => exportJson(lostDeck)}
+                  className="min-h-11 rounded-lg bg-surface px-4 text-sm font-semibold shadow-sm transition hover:brightness-95"
+                >
+                  Download JSON
+                </button>
+              </>
+            ) : null}
+            <button
+              type="button"
+              onClick={() => setUnsaved(null)}
+              className="min-h-11 rounded-lg px-3 text-sm font-medium text-muted transition hover:text-ink"
+            >
+              Dismiss
+            </button>
+          </div>
+        </div>
+      ) : null}
+
       {!loaded ? (
         <p className="text-sm text-muted">Loading…</p>
       ) : view.kind === "key" || !apiKey ? (
@@ -86,7 +136,10 @@ export default function Home() {
           onNew={() => setView({ kind: "upload" })}
           onOpen={(deck) => setView({ kind: "study", deckId: deck.id })}
           onRename={(id, name) =>
-            persist(decks.map((deck) => (deck.id === id ? { ...deck, name } : deck)))
+            persist(
+              decks.map((deck) => (deck.id === id ? { ...deck, name } : deck)),
+              decks.find((deck) => deck.id === id),
+            )
           }
           onDelete={(id) => persist(decks.filter((deck) => deck.id !== id))}
           onEditKey={() => setView({ kind: "key" })}
