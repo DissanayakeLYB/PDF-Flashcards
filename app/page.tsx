@@ -8,6 +8,7 @@ import Uploader from "@/components/Uploader";
 import { exportJson, loadDecks, makeDeck, saveDecks } from "@/lib/decks";
 import { loadApiKey, saveApiKey } from "@/lib/keys";
 import { exportPdf } from "@/lib/pdf";
+import { schedule } from "@/lib/reviews";
 import type { Deck } from "@/lib/types";
 
 type View = { kind: "decks" } | { kind: "upload" } | { kind: "key" } | { kind: "study"; deckId: string };
@@ -40,6 +41,19 @@ export default function Home() {
     const deck = makeDeck(partial ? `${name} (${cards.length} cards, stopped early)` : name, cards);
     persist([deck, ...decks], deck);
     setView({ kind: "study", deckId: deck.id });
+  }
+
+  function markCard(deckId: string, cardIndex: number, mark: "know" | "review") {
+    persist(
+      decks.map((deck) =>
+        deck.id === deckId
+          ? {
+              ...deck,
+              reviews: { ...deck.reviews, [cardIndex]: schedule(deck.reviews?.[cardIndex], mark) },
+            }
+          : deck,
+      ),
+    );
   }
 
   function keepKey(key: string) {
@@ -111,6 +125,8 @@ export default function Home() {
           key={studying.id}
           cards={studying.cards}
           title={studying.name}
+          reviews={studying.reviews ?? {}}
+          onMark={(cardIndex, mark) => markCard(studying.id, cardIndex, mark)}
           onExit={() => setView({ kind: "decks" })}
         />
       ) : view.kind === "upload" ? (

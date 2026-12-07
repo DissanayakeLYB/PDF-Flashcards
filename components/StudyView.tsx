@@ -1,18 +1,29 @@
 "use client";
 
 import { useRef, useState } from "react";
-import type { Card } from "@/lib/types";
+import { dueIndices } from "@/lib/reviews";
+import type { Card, Reviews } from "@/lib/types";
 
 type Mark = "know" | "review";
 
 type Props = {
   cards: Card[];
   title: string;
+  reviews: Reviews;
+  onMark: (cardIndex: number, mark: Mark) => void;
   onExit: () => void;
 };
 
-export default function StudyView({ cards, title, onExit }: Props) {
-  const [order, setOrder] = useState<number[]>(() => cards.map((_, index) => index));
+export default function StudyView({ cards, title, reviews, onMark, onExit }: Props) {
+  // Cards due today are studied first; a deck with nothing due studies in full.
+  const [{ order: firstOrder, dueOnly: firstDueOnly }] = useState(() => {
+    const due = dueIndices(cards, reviews);
+    return due.length > 0
+      ? { order: due, dueOnly: true }
+      : { order: cards.map((_, cardIndex) => cardIndex), dueOnly: false };
+  });
+  const [order, setOrder] = useState<number[]>(firstOrder);
+  const [dueOnly, setDueOnly] = useState(firstDueOnly);
   const [index, setIndex] = useState(0);
   const [flipped, setFlipped] = useState(false);
   const [marks, setMarks] = useState<Record<number, Mark>>({});
@@ -21,6 +32,15 @@ export default function StudyView({ cards, title, onExit }: Props) {
 
   const total = order.length;
   const card = cards[order[index]];
+
+  function studyAll() {
+    setOrder(cards.map((_, cardIndex) => cardIndex));
+    setIndex(0);
+    setFlipped(false);
+    setMarks({});
+    setFinished(false);
+    setDueOnly(false);
+  }
 
   function goTo(next: number) {
     if (next < 0 || next >= total) return;
@@ -36,6 +56,8 @@ export default function StudyView({ cards, title, onExit }: Props) {
   function mark(mark: Mark) {
     if (!card) return;
     const cardIndex = order[index];
+    // Schedules the next look and saves it with the deck.
+    onMark(cardIndex, mark);
     setMarks((current) => ({ ...current, [cardIndex]: mark }));
     if (index + 1 >= total) {
       finish();
@@ -76,6 +98,11 @@ export default function StudyView({ cards, title, onExit }: Props) {
         <header className="flex flex-col gap-1">
           <p className="text-base text-muted">Summary</p>
           <h1 className="text-3xl font-semibold tracking-tight break-words">{title}</h1>
+          {dueOnly ? (
+            <p className="text-base text-muted">
+              The {total} card{total === 1 ? "" : "s"} due today
+            </p>
+          ) : null}
         </header>
 
         <div className="grid grid-cols-2 gap-4">
@@ -101,6 +128,16 @@ export default function StudyView({ cards, title, onExit }: Props) {
           <p className="text-base text-muted">You knew every card in this round.</p>
         )}
 
+        {dueOnly && cards.length > total ? (
+          <button
+            type="button"
+            onClick={studyAll}
+            className="min-h-14 rounded-xl border border-line bg-surface px-4 text-base font-medium transition hover:border-accent/40"
+          >
+            Study all {cards.length} cards
+          </button>
+        ) : null}
+
         <div className="mt-auto flex flex-col gap-3">
           <button
             type="button"
@@ -121,6 +158,7 @@ export default function StudyView({ cards, title, onExit }: Props) {
           <h1 className="truncate text-lg font-semibold">{title}</h1>
           <p className="text-base text-muted">
             {index + 1} / {total}
+            {dueOnly ? " · due today" : ""}
           </p>
         </div>
         <button

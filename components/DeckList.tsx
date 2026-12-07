@@ -2,6 +2,7 @@
 
 import { useRef, useState } from "react";
 import { exportCsv, exportJson, readImportedDeck } from "@/lib/decks";
+import { dueIndices } from "@/lib/reviews";
 import { exportPdf } from "@/lib/pdf";
 import type { Deck } from "@/lib/types";
 
@@ -101,6 +102,7 @@ export default function DeckList({
         <ul className="grid gap-4 sm:grid-cols-2">
           {decks.map((deck) => {
             const editing = editingId === deck.id;
+            const due = dueIndices(deck.cards, deck.reviews).length;
             return (
               <li
                 key={deck.id}
@@ -139,6 +141,9 @@ export default function DeckList({
                     <span className="text-sm text-muted">
                       {deck.cards.length} card{deck.cards.length === 1 ? "" : "s"} ·{" "}
                       {new Date(deck.createdAt).toLocaleDateString()}
+                    </span>
+                    <span className="text-sm font-medium">
+                      {due > 0 ? `${due} due today` : "Nothing due today"}
                     </span>
                   </button>
                 )}

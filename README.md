@@ -7,6 +7,11 @@ localStorage too and can be exported as CSV, JSON or a printable PDF; a JSON
 export can be imported again with **Import deck**, which is how a deck moves to
 a new browser or phone. Built for one user, works on a phone, no sign-in.
 
+Studying is spaced: **Know it** schedules a card 3, then 7, then 21, then 60
+days out, and **Review again** brings it back the next day. Each deck shows how
+many cards are due today, and Study opens with those; the summary offers the
+rest of the deck when there are more cards waiting.
+
 ## Setup
 
 1. Install dependencies:
