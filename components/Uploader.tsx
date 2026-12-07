@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Card } from "@/lib/types";
 
 const MAX_BYTES = 4 * 1024 * 1024;
@@ -23,6 +23,11 @@ export default function Uploader({ apiKey, onEditKey, onGenerated }: Props) {
   const [made, setMade] = useState(0);
   const [dragging, setDragging] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
+  const cancelled = useRef(false);
+  const inFlight = useRef<AbortController | null>(null);
+
+  // Leaving the screen mid-run must not keep requesting cards.
+  useEffect(() => () => inFlight.current?.abort(), []);
 
   function choose(next: File | null) {
     setError(null);
@@ -40,8 +45,14 @@ export default function Uploader({ apiKey, onEditKey, onGenerated }: Props) {
     setFile(next);
   }
 
+  function cancel() {
+    cancelled.current = true;
+    inFlight.current?.abort();
+  }
+
   async function generate() {
     if (!file || busy) return;
+    cancelled.current = false;
     setBusy(true);
     setError(null);
     setKeyProblem(false);
@@ -53,8 +64,10 @@ export default function Uploader({ apiKey, onEditKey, onGenerated }: Props) {
     let problem: { message: string; keyProblem: boolean } | null = null;
 
     // Ask for the deck in slices; every slice is told what the deck already holds.
-    while (cards.length < total) {
+    while (cards.length < total && !cancelled.current) {
       const wanted = Math.min(BATCH, total - cards.length);
+      const controller = new AbortController();
+      inFlight.current = controller;
 
       try {
         const body = new FormData();
@@ -68,6 +81,7 @@ export default function Uploader({ apiKey, onEditKey, onGenerated }: Props) {
           method: "POST",
           headers: { "x-gemini-key": apiKey },
           body,
+          signal: controller.signal,
         });
         const data = await response.json().catch(() => ({}));
 
@@ -92,21 +106,27 @@ export default function Uploader({ apiKey, onEditKey, onGenerated }: Props) {
         // Nothing new and nothing left to ask for: stop rather than loop.
         if (fresh.length === 0 || data.partial === true) break;
       } catch {
+        // An aborted slice is the user stopping, not a failure.
+        if (cancelled.current) break;
         problem = { message: "Could not reach the server. Check your connection and try again.", keyProblem: false };
         break;
+      } finally {
+        inFlight.current = null;
       }
     }
 
     setBusy(false);
 
     if (cards.length === 0) {
+      // Cancelling before a single card is no error, just an empty run.
+      if (cancelled.current) return;
       setKeyProblem(problem?.keyProblem ?? false);
       setError(problem?.message ?? "Gemini could not make flashcards from that PDF. Please try again.");
       return;
     }
 
-    // A failed or short slice still leaves every card made up to that point.
-    onGenerated(cards, file.name, problem !== null || cards.length < total);
+    // A stopped, failed or short run still keeps every card made so far.
+    onGenerated(cards, file.name, cancelled.current || problem !== null || cards.length < total);
   }
 
   return (
@@ -217,6 +237,13 @@ export default function Uploader({ apiKey, onEditKey, onGenerated }: Props) {
               ? `${made} of ${count} cards made…`
               : "Gemini is reading your PDF. This usually takes under a minute."}
           </p>
+          <button
+            type="button"
+            onClick={cancel}
+            className="mx-auto min-h-11 rounded-xl border border-line bg-surface px-5 text-sm font-medium transition hover:border-accent/40"
+          >
+            {made > 0 ? `Stop and keep ${made} card${made === 1 ? "" : "s"}` : "Cancel"}
+          </button>
         </div>
       ) : null}
     </div>
