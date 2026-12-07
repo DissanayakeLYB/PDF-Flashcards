@@ -3,7 +3,7 @@ import { parseCards } from "@/lib/cards";
 import { geminiKeys } from "@/lib/gemini";
 import type { Card } from "@/lib/types";
 
-export const maxDuration = 60;
+export const maxDuration = 120;
 
 const MAX_BYTES = 4 * 1024 * 1024;
 const DEFAULT_MODEL = "gemini-3.6-flash";
@@ -72,7 +72,7 @@ async function requestCards(
           responseMimeType: "application/json",
           responseSchema,
           temperature: 0.4,
-          maxOutputTokens: 8192,
+          maxOutputTokens: 32768,
           ...(thinking ? { thinkingConfig: { thinkingLevel: ThinkingLevel.LOW } } : {}),
         },
       });
@@ -159,9 +159,7 @@ export async function POST(request: Request) {
   }
 
   const requested = Number(form.get("count") ?? 20);
-  const count = Number.isFinite(requested)
-    ? Math.min(50, Math.max(5, Math.round(requested)))
-    : 20;
+  const count = Number.isFinite(requested) && requested > 0 ? Math.max(5, Math.round(requested)) : 20;
 
   const pdfBase64 = Buffer.from(await file.arrayBuffer()).toString("base64");
   const model = process.env.GEMINI_MODEL || DEFAULT_MODEL;

@@ -77,6 +77,6 @@ their own, so strangers cannot spend yours unless you set `GEMINI_API_KEY`.
 ## API
 
 `POST /api/generate` accepts multipart form data with `file` (PDF, max 4 MB) and
-`count` (5–50, default 20) and returns `{ "cards": [{ "front", "back" }] }`.
+`count` (minimum 5, no upper limit, default 20) and returns `{ "cards": [{ "front", "back" }] }`.
 Send the user's key in the `x-gemini-key` header. Without that header it uses the
 server's `GEMINI_API_KEY`, falling back to `GEMINI_API_KEY_2`.

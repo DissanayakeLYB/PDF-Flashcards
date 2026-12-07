@@ -120,11 +120,10 @@ export default function Uploader({ apiKey, onEditKey, onGenerated }: Props) {
         <input
           type="number"
           min={5}
-          max={50}
           step={1}
           value={count}
           onChange={(event) => setCount(Number(event.target.value))}
-          onBlur={() => setCount((value) => Math.min(50, Math.max(5, Math.round(value) || 20)))}
+          onBlur={() => setCount((value) => Math.max(5, Math.round(value) || 20))}
           className="h-12 w-20 rounded-lg border border-line bg-canvas px-3 text-center text-base text-ink outline-none transition focus:border-accent focus:ring-4 focus:ring-accent/15"
         />
       </label>
