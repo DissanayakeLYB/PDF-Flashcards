@@ -66,7 +66,7 @@ export default function Home() {
   const lostDeck = unsaved?.deck;
 
   return (
-    <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col px-5 pt-8 pb-10 sm:max-w-2xl sm:px-8 sm:pt-12">
+    <main className="flex min-h-dvh w-full flex-col px-5 pt-8 pb-10 sm:px-8 sm:pt-12 lg:px-12 2xl:px-16">
       {unsaved ? (
         <div
           role="alert"
@@ -130,7 +130,7 @@ export default function Home() {
           onExit={() => setView({ kind: "decks" })}
         />
       ) : view.kind === "upload" ? (
-        <div className="flex flex-1 flex-col justify-center gap-5">
+        <div className="mx-auto flex w-full max-w-2xl flex-1 flex-col justify-center gap-5">
           <button
             type="button"
             onClick={() => setView({ kind: "decks" })}

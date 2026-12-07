@@ -99,7 +99,7 @@ export default function DeckList({
           <p className="mt-2 text-base text-muted">Upload a PDF to make your first deck.</p>
         </div>
       ) : (
-        <ul className="grid gap-4 sm:grid-cols-2">
+        <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
           {decks.map((deck) => {
             const editing = editingId === deck.id;
             const due = dueIndices(deck.cards, deck.reviews).length;

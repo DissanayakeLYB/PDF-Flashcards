@@ -125,7 +125,7 @@ export default function StudyView({ cards, title, reviews, onMark, onExit }: Pro
 
   if (finished || !card) {
     return (
-      <div className="flex flex-1 flex-col gap-6">
+      <div className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-6">
         <header className="flex flex-col gap-1">
           <p className="text-base text-muted">Summary</p>
           <h1 className="text-3xl font-semibold tracking-tight break-words">{title}</h1>
@@ -183,7 +183,7 @@ export default function StudyView({ cards, title, reviews, onMark, onExit }: Pro
   }
 
   return (
-    <div className="flex flex-1 flex-col gap-4">
+    <div className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-4">
       <header className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <h1 className="truncate text-lg font-semibold">{title}</h1>
