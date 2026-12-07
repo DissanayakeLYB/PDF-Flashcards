@@ -68,8 +68,10 @@ npm run lint    # eslint
 4. Redeploy, then open the deployment URL on your phone and paste your key once.
    It is remembered there on later visits.
 
-Notes for deployment: uploads are limited to 4 MB and generation is capped at 60
-seconds per request (Vercel's Hobby limit). Decks and the key live in the
+Notes for deployment: uploads are limited to 4 MB and each generation call is
+capped at 120 seconds. A deck is built in slices of 25 cards, one request each,
+so a long deck is many short calls instead of one call that times out; the
+progress bar counts the cards that have landed. Decks and the key live in the
 browser, so they do not sync between devices: enter the key once per device or
 browser. There is no password, but without a server key any visitor must supply
 their own, so strangers cannot spend yours unless you set `GEMINI_API_KEY`.
@@ -77,6 +79,11 @@ their own, so strangers cannot spend yours unless you set `GEMINI_API_KEY`.
 ## API
 
 `POST /api/generate` accepts multipart form data with `file` (PDF, max 4 MB) and
-`count` (minimum 5, no upper limit, default 20) and returns `{ "cards": [{ "front", "back" }] }`.
+`count` (1–40 cards for this call, default 20) and returns
+`{ "cards": [{ "front", "back" }], "partial": false }`. `partial` is `true` when
+Gemini stopped early, in which case the cards it did finish are still returned.
+Pass `exclude` as a JSON array of card fronts the deck already holds — they are
+listed in the prompt so the new slice does not repeat them. That is how the app
+builds a deck of any size: repeated calls of up to 40 cards each.
 Send the user's key in the `x-gemini-key` header. Without that header it uses the
 server's `GEMINI_API_KEY`, falling back to `GEMINI_API_KEY_2`.

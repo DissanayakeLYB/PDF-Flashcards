@@ -4,6 +4,9 @@ import { useRef, useState } from "react";
 import type { Card } from "@/lib/types";
 
 const MAX_BYTES = 4 * 1024 * 1024;
+/** Cards asked for per request, so a long deck finishes in several short calls. */
+const BATCH = 25;
+const keyOf = (front: string) => front.toLowerCase().replace(/\s+/g, " ").trim();
 
 type Props = {
   apiKey: string;
@@ -17,6 +20,7 @@ export default function Uploader({ apiKey, onEditKey, onGenerated }: Props) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [keyProblem, setKeyProblem] = useState(false);
+  const [made, setMade] = useState(0);
   const [dragging, setDragging] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -41,30 +45,68 @@ export default function Uploader({ apiKey, onEditKey, onGenerated }: Props) {
     setBusy(true);
     setError(null);
     setKeyProblem(false);
-    try {
-      const body = new FormData();
-      body.append("file", file);
-      body.append("count", String(count));
+    setMade(0);
 
-      const response = await fetch("/api/generate", {
-        method: "POST",
-        headers: { "x-gemini-key": apiKey },
-        body,
-      });
-      const data = await response.json().catch(() => ({}));
+    const total = count;
+    const cards: Card[] = [];
+    const seen = new Set<string>();
+    let problem: { message: string; keyProblem: boolean } | null = null;
 
-      if (!response.ok) {
-        setKeyProblem(response.status === 401 || response.status === 429);
-        setError(data.error ?? "Something went wrong. Please try again.");
-        return;
+    // Ask for the deck in slices; every slice is told what the deck already holds.
+    while (cards.length < total) {
+      const wanted = Math.min(BATCH, total - cards.length);
+
+      try {
+        const body = new FormData();
+        body.append("file", file);
+        body.append("count", String(wanted));
+        if (cards.length > 0) {
+          body.append("exclude", JSON.stringify(cards.map((card) => card.front)));
+        }
+
+        const response = await fetch("/api/generate", {
+          method: "POST",
+          headers: { "x-gemini-key": apiKey },
+          body,
+        });
+        const data = await response.json().catch(() => ({}));
+
+        if (!response.ok) {
+          problem = {
+            message: data.error ?? "Something went wrong. Please try again.",
+            keyProblem: response.status === 401 || response.status === 429,
+          };
+          break;
+        }
+
+        const fresh = ((data.cards ?? []) as Card[]).filter((card) => {
+          const key = keyOf(card.front);
+          if (seen.has(key)) return false;
+          seen.add(key);
+          return true;
+        });
+
+        cards.push(...fresh);
+        setMade(cards.length);
+
+        // Nothing new and nothing left to ask for: stop rather than loop.
+        if (fresh.length === 0 || data.partial === true) break;
+      } catch {
+        problem = { message: "Could not reach the server. Check your connection and try again.", keyProblem: false };
+        break;
       }
-      // A partial reply still holds every card Gemini finished before it stopped.
-      onGenerated(data.cards as Card[], file.name, data.partial === true);
-    } catch {
-      setError("Could not reach the server. Check your connection and try again.");
-    } finally {
-      setBusy(false);
     }
+
+    setBusy(false);
+
+    if (cards.length === 0) {
+      setKeyProblem(problem?.keyProblem ?? false);
+      setError(problem?.message ?? "Gemini could not make flashcards from that PDF. Please try again.");
+      return;
+    }
+
+    // A failed or short slice still leaves every card made up to that point.
+    onGenerated(cards, file.name, problem !== null || cards.length < total);
   }
 
   return (
@@ -157,9 +199,25 @@ export default function Uploader({ apiKey, onEditKey, onGenerated }: Props) {
       </button>
 
       {busy ? (
-        <p className="text-center text-sm text-muted">
-          Gemini is reading your PDF. This usually takes under a minute.
-        </p>
+        <div className="flex flex-col gap-2">
+          <div
+            role="progressbar"
+            aria-valuemin={0}
+            aria-valuemax={count}
+            aria-valuenow={made}
+            className="h-1.5 w-full overflow-hidden rounded-full bg-line"
+          >
+            <div
+              className="h-full rounded-full bg-accent transition-[width] duration-500"
+              style={{ width: `${Math.min(100, (made / count) * 100)}%` }}
+            />
+          </div>
+          <p className="text-center text-sm text-muted">
+            {made > 0
+              ? `${made} of ${count} cards made…`
+              : "Gemini is reading your PDF. This usually takes under a minute."}
+          </p>
+        </div>
       ) : null}
     </div>
   );

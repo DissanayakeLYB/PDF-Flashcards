@@ -7,6 +7,8 @@ export const maxDuration = 120;
 
 const MAX_BYTES = 4 * 1024 * 1024;
 const DEFAULT_MODEL = "gemini-3.6-flash";
+/** Cards per call. The client asks for a deck in slices of this size. */
+const MAX_BATCH = 40;
 
 const INSTRUCTION =
   "Make flashcards from the attached document. Use only facts from the document. " +
@@ -41,6 +43,17 @@ class GenerateError extends Error {
     this.status = status;
     this.nextKey = nextKey;
   }
+}
+
+/** The request text, including the cards already made so they are not repeated. */
+function prompt(count: number, exclude: string[]): string {
+  const base = `${INSTRUCTION}\n\nGenerate exactly ${count} flashcards.`;
+  if (exclude.length === 0) return base;
+  const existing = exclude.map((front) => `- ${front}`).join("\n");
+  return (
+    `${base}\n\nThis deck already has the cards below. Do not repeat them or ask the same thing ` +
+    `in different words:\n${existing}`
+  );
 }
 
 function fail(message: string, status: number) {
@@ -80,6 +93,7 @@ async function requestCards(
   model: string,
   pdfBase64: string,
   count: number,
+  exclude: string[],
 ): Promise<Result> {
   const ai = new GoogleGenAI({ apiKey });
 
@@ -94,7 +108,7 @@ async function requestCards(
         model,
         contents: [
           { inlineData: { mimeType: "application/pdf", data: pdfBase64 } },
-          { text: `${INSTRUCTION}\n\nGenerate exactly ${count} flashcards.` },
+          { text: prompt(count, exclude) },
         ],
         config: {
           responseMimeType: "application/json",
@@ -194,14 +208,36 @@ export async function POST(request: Request) {
   }
 
   const requested = Number(form.get("count") ?? 20);
-  const count = Number.isFinite(requested) && requested > 0 ? Math.max(5, Math.round(requested)) : 20;
+  const count =
+    Number.isFinite(requested) && requested > 0
+      ? Math.min(MAX_BATCH, Math.round(requested))
+      : Math.min(MAX_BATCH, 20);
+
+  // Fronts of the cards this deck already holds, so a later call does not repeat them.
+  const excludeRaw = form.get("exclude");
+  let exclude: string[] = [];
+  if (typeof excludeRaw === "string" && excludeRaw.trim() !== "") {
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(excludeRaw);
+    } catch {
+      return fail("The list of cards already made could not be read.", 400);
+    }
+    if (!Array.isArray(parsed)) {
+      return fail("The list of cards already made could not be read.", 400);
+    }
+    exclude = parsed
+      .filter((value): value is string => typeof value === "string" && value.trim() !== "")
+      .slice(0, 500)
+      .map((value) => value.trim().slice(0, 300));
+  }
 
   const pdfBase64 = Buffer.from(await file.arrayBuffer()).toString("base64");
   const model = process.env.GEMINI_MODEL || DEFAULT_MODEL;
 
   for (let index = 0; index < keys.length; index += 1) {
     try {
-      const result = await requestCards(keys[index], !!browserKey, model, pdfBase64, count);
+      const result = await requestCards(keys[index], !!browserKey, model, pdfBase64, count, exclude);
       return Response.json({ cards: result.cards.slice(0, count), partial: result.partial });
     } catch (error) {
       const known = error instanceof GenerateError ? error : null;
