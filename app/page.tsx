@@ -31,8 +31,9 @@ export default function Home() {
     saveDecks(next);
   }
 
-  function addDeck(name: string, cards: Deck["cards"]) {
-    const deck = makeDeck(name, cards);
+  function addDeck(name: string, cards: Deck["cards"], partial = false) {
+    // Gemini stopped early: name the deck so the missing cards are obvious.
+    const deck = makeDeck(partial ? `${name} (${cards.length} cards, stopped early)` : name, cards);
     persist([deck, ...decks]);
     setView({ kind: "study", deckId: deck.id });
   }
@@ -74,8 +75,8 @@ export default function Home() {
           <Uploader
             apiKey={apiKey}
             onEditKey={() => setView({ kind: "key" })}
-            onGenerated={(cards, fileName) =>
-              addDeck(fileName.replace(/\.pdf$/i, "").trim() || "New deck", cards)
+            onGenerated={(cards, fileName, partial) =>
+              addDeck(fileName.replace(/\.pdf$/i, "").trim() || "New deck", cards, partial)
             }
           />
         </div>

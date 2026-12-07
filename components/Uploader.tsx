@@ -8,7 +8,7 @@ const MAX_BYTES = 4 * 1024 * 1024;
 type Props = {
   apiKey: string;
   onEditKey: () => void;
-  onGenerated: (cards: Card[], fileName: string) => void;
+  onGenerated: (cards: Card[], fileName: string, partial: boolean) => void;
 };
 
 export default function Uploader({ apiKey, onEditKey, onGenerated }: Props) {
@@ -58,7 +58,8 @@ export default function Uploader({ apiKey, onEditKey, onGenerated }: Props) {
         setError(data.error ?? "Something went wrong. Please try again.");
         return;
       }
-      onGenerated(data.cards as Card[], file.name);
+      // A partial reply still holds every card Gemini finished before it stopped.
+      onGenerated(data.cards as Card[], file.name, data.partial === true);
     } catch {
       setError("Could not reach the server. Check your connection and try again.");
     } finally {

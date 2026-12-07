@@ -1,5 +1,5 @@
 import { GoogleGenAI, ThinkingLevel } from "@google/genai";
-import { parseCards } from "@/lib/cards";
+import { parseCards, salvageCards } from "@/lib/cards";
 import { geminiKeys } from "@/lib/gemini";
 import type { Card } from "@/lib/types";
 
@@ -47,22 +47,50 @@ function fail(message: string, status: number) {
   return Response.json({ error: message }, { status });
 }
 
+function messageOf(error: unknown) {
+  return error instanceof Error ? error.message : String(error);
+}
+
+const BUSY = /UNAVAILABLE|overloaded|high demand|\b50[03]\b/i;
+
+/** Turns a Gemini failure into the message and status the browser should see. */
+function classify(error: unknown, fromBrowser: boolean): GenerateError {
+  const message = messageOf(error);
+
+  if (/API key|PERMISSION_DENIED|UNAUTHENTICATED|\b40[13]\b/.test(message)) {
+    return new GenerateError(
+      fromBrowser
+        ? "That Gemini API key was rejected. Check it and try again."
+        : "The server's Gemini API key was rejected. Check GEMINI_API_KEY.",
+      fromBrowser ? 401 : 502,
+      true,
+    );
+  }
+  if (/429|RESOURCE_EXHAUSTED|quota|rate limit/i.test(message)) {
+    return new GenerateError("Gemini is rate limited right now. Wait a moment and try again.", 429, true);
+  }
+  return new GenerateError("Gemini could not make flashcards from that PDF. Please try again.", 502);
+}
+
+type Result = { cards: Card[]; partial: boolean };
+
 async function requestCards(
   apiKey: string,
   fromBrowser: boolean,
   model: string,
   pdfBase64: string,
   count: number,
-): Promise<Card[]> {
+): Promise<Result> {
   const ai = new GoogleGenAI({ apiKey });
 
-  let text = "";
   let attempt = 0;
   let thinking = true;
 
   while (true) {
+    let text = "";
     try {
-      const response = await ai.models.generateContent({
+      // Streaming lets us keep the cards that arrived before a reply breaks off.
+      const stream = await ai.models.generateContentStream({
         model,
         contents: [
           { inlineData: { mimeType: "application/pdf", data: pdfBase64 } },
@@ -76,17 +104,25 @@ async function requestCards(
           ...(thinking ? { thinkingConfig: { thinkingLevel: ThinkingLevel.LOW } } : {}),
         },
       });
-      text = response.text ?? "";
-      break;
+
+      for await (const chunk of stream) {
+        text += chunk.text ?? "";
+      }
     } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
+      const message = messageOf(error);
       console.error(`Gemini request failed (attempt ${attempt + 1}):`, message);
+
+      const kept = salvageCards(text);
+      if (kept.length > 0) {
+        console.warn(`Gemini stopped early; keeping the ${kept.length} cards it had already written.`);
+        return { cards: kept, partial: true };
+      }
 
       if (thinking && /INVALID_ARGUMENT/i.test(message) && /thinking/i.test(message)) {
         thinking = false;
         continue;
       }
-      if (/UNAVAILABLE|overloaded|high demand|\b50[03]\b/i.test(message)) {
+      if (BUSY.test(message)) {
         if (attempt < 1) {
           attempt += 1;
           await new Promise((resolve) => setTimeout(resolve, 1500));
@@ -94,36 +130,35 @@ async function requestCards(
         }
         throw new GenerateError("Gemini is busy right now. Please try again in a moment.", 503, true);
       }
-      if (/API key|PERMISSION_DENIED|UNAUTHENTICATED|\b40[13]\b/.test(message)) {
-        throw new GenerateError(
-          fromBrowser
-            ? "That Gemini API key was rejected. Check it and try again."
-            : "The server's Gemini API key was rejected. Check GEMINI_API_KEY.",
-          fromBrowser ? 401 : 502,
-          true,
-        );
-      }
-      if (/429|RESOURCE_EXHAUSTED|quota|rate limit/i.test(message)) {
-        throw new GenerateError("Gemini is rate limited right now. Wait a moment and try again.", 429, true);
-      }
-      throw new GenerateError("Gemini could not make flashcards from that PDF. Please try again.", 502);
+      throw classify(error, fromBrowser);
     }
-  }
 
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(text);
-  } catch {
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(text);
+    } catch {
+      parsed = undefined;
+    }
+
+    if (parsed !== undefined) {
+      try {
+        return { cards: parseCards(parsed), partial: false };
+      } catch (error) {
+        // The list came back short or empty; the salvage pass below may still
+        // find whole cards, and its error message is the useful one.
+        const kept = salvageCards(text);
+        if (kept.length > 0) return { cards: kept, partial: true };
+        throw new GenerateError(messageOf(error), 502);
+      }
+    }
+
+    const kept = salvageCards(text);
+    if (kept.length > 0) {
+      console.warn(`Gemini's reply was cut short; keeping the ${kept.length} complete cards.`);
+      return { cards: kept, partial: true };
+    }
+
     throw new GenerateError("Gemini returned text that was not valid JSON. Please try again.", 502);
-  }
-
-  try {
-    return parseCards(parsed);
-  } catch (error) {
-    throw new GenerateError(
-      error instanceof Error ? error.message : "The flashcards could not be validated.",
-      502,
-    );
   }
 }
 
@@ -166,8 +201,8 @@ export async function POST(request: Request) {
 
   for (let index = 0; index < keys.length; index += 1) {
     try {
-      const cards = await requestCards(keys[index], !!browserKey, model, pdfBase64, count);
-      return Response.json({ cards: cards.slice(0, count) });
+      const result = await requestCards(keys[index], !!browserKey, model, pdfBase64, count);
+      return Response.json({ cards: result.cards.slice(0, count), partial: result.partial });
     } catch (error) {
       const known = error instanceof GenerateError ? error : null;
       const isLastKey = index === keys.length - 1;
