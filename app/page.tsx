@@ -1,23 +1,27 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import ApiKey from "@/components/ApiKey";
 import DeckList from "@/components/DeckList";
 import StudyView from "@/components/StudyView";
 import Uploader from "@/components/Uploader";
 import { loadDecks, makeDeck, saveDecks } from "@/lib/decks";
+import { loadApiKey, saveApiKey } from "@/lib/keys";
 import type { Deck } from "@/lib/types";
 
-type View = { kind: "decks" } | { kind: "upload" } | { kind: "study"; deckId: string };
+type View = { kind: "decks" } | { kind: "upload" } | { kind: "key" } | { kind: "study"; deckId: string };
 
 export default function Home() {
   const [decks, setDecks] = useState<Deck[]>([]);
+  const [apiKey, setApiKey] = useState("");
   const [loaded, setLoaded] = useState(false);
   const [view, setView] = useState<View>({ kind: "decks" });
 
   useEffect(() => {
-    // Decks live in localStorage, so they can only be read in the browser.
+    // Decks and the key live in localStorage, so they can only be read in the browser.
     void (async () => {
       setDecks(loadDecks());
+      setApiKey(loadApiKey());
       setLoaded(true);
     })();
   }, []);
@@ -33,12 +37,24 @@ export default function Home() {
     setView({ kind: "study", deckId: deck.id });
   }
 
+  function keepKey(key: string) {
+    saveApiKey(key);
+    setApiKey(key);
+    setView({ kind: "decks" });
+  }
+
   const studying = view.kind === "study" ? decks.find((deck) => deck.id === view.deckId) : undefined;
 
   return (
     <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col px-5 py-6">
       {!loaded ? (
         <p className="text-sm text-muted">Loading…</p>
+      ) : view.kind === "key" || !apiKey ? (
+        <ApiKey
+          initial={apiKey}
+          onSave={keepKey}
+          onCancel={apiKey ? () => setView({ kind: "decks" }) : undefined}
+        />
       ) : studying ? (
         <StudyView
           key={studying.id}
@@ -56,6 +72,8 @@ export default function Home() {
             ← Back to decks
           </button>
           <Uploader
+            apiKey={apiKey}
+            onEditKey={() => setView({ kind: "key" })}
             onGenerated={(cards, fileName) =>
               addDeck(fileName.replace(/\.pdf$/i, "").trim() || "New deck", cards)
             }
@@ -70,6 +88,7 @@ export default function Home() {
             persist(decks.map((deck) => (deck.id === id ? { ...deck, name } : deck)))
           }
           onDelete={(id) => persist(decks.filter((deck) => deck.id !== id))}
+          onEditKey={() => setView({ kind: "key" })}
         />
       )}
     </main>

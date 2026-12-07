@@ -6,19 +6,23 @@ import type { Card } from "@/lib/types";
 const MAX_BYTES = 4 * 1024 * 1024;
 
 type Props = {
+  apiKey: string;
+  onEditKey: () => void;
   onGenerated: (cards: Card[], fileName: string) => void;
 };
 
-export default function Uploader({ onGenerated }: Props) {
+export default function Uploader({ apiKey, onEditKey, onGenerated }: Props) {
   const [file, setFile] = useState<File | null>(null);
   const [count, setCount] = useState(20);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [keyProblem, setKeyProblem] = useState(false);
   const [dragging, setDragging] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
 
   function choose(next: File | null) {
     setError(null);
+    setKeyProblem(false);
     if (!next) return;
     const isPdf = next.type === "application/pdf" || next.name.toLowerCase().endsWith(".pdf");
     if (!isPdf) {
@@ -36,15 +40,21 @@ export default function Uploader({ onGenerated }: Props) {
     if (!file || busy) return;
     setBusy(true);
     setError(null);
+    setKeyProblem(false);
     try {
       const body = new FormData();
       body.append("file", file);
       body.append("count", String(count));
 
-      const response = await fetch("/api/generate", { method: "POST", body });
+      const response = await fetch("/api/generate", {
+        method: "POST",
+        headers: { "x-gemini-key": apiKey },
+        body,
+      });
       const data = await response.json().catch(() => ({}));
 
       if (!response.ok) {
+        setKeyProblem(response.status === 401 || response.status === 429);
         setError(data.error ?? "Something went wrong. Please try again.");
         return;
       }
@@ -120,9 +130,14 @@ export default function Uploader({ onGenerated }: Props) {
       </label>
 
       {error ? (
-        <p role="alert" className="rounded-xl bg-red-500/10 px-4 py-3 text-sm text-red-600 dark:text-red-400">
-          {error}
-        </p>
+        <div role="alert" className="flex flex-col gap-2 rounded-xl bg-red-500/10 px-4 py-3 text-sm text-red-600 dark:text-red-400">
+          <p>{error}</p>
+          {keyProblem ? (
+            <button type="button" onClick={onEditKey} className="self-start underline underline-offset-4">
+              Change API key
+            </button>
+          ) : null}
+        </div>
       ) : null}
 
       <button

@@ -1,8 +1,10 @@
 # PDF Flashcards
 
 Upload one PDF, get flashcards from Gemini, and study them on the same page.
-Decks are saved in your browser's localStorage and can be exported as CSV, JSON
-or a printable PDF. Built for one user, works on a phone, no sign-in.
+On first launch the app asks for your own Gemini API key and keeps it in
+localStorage, so it stays on the device you enter it on. Decks are saved in
+localStorage too and can be exported as CSV, JSON or a printable PDF. Built for
+one user, works on a phone, no sign-in.
 
 ## Setup
 
@@ -12,7 +14,7 @@ or a printable PDF. Built for one user, works on a phone, no sign-in.
    npm install
    ```
 
-2. Copy the example env file and fill it in:
+2. Optionally copy the example env file:
 
    ```bash
    cp .env.example .env.local
@@ -20,9 +22,13 @@ or a printable PDF. Built for one user, works on a phone, no sign-in.
 
    | Variable | Required | Notes |
    | --- | --- | --- |
-   | `GEMINI_API_KEY` | yes | Create one in [Google AI Studio](https://aistudio.google.com/apikey). Server only, never sent to the browser. |
-   | `GEMINI_API_KEY_2` | no | Backup key, tried automatically when the first is rejected or rate limited. |
+   | `GEMINI_API_KEY` | no | Only a server fallback. The app asks for your key on first launch and keeps it in localStorage; create one in [Google AI Studio](https://aistudio.google.com/apikey). |
+   | `GEMINI_API_KEY_2` | no | Backup server key, tried when the first is rejected or rate limited. |
    | `GEMINI_MODEL` | no | Defaults to `gemini-3.6-flash`. |
+
+   You do not need any env variable to use the app: paste your key into the
+   first screen. It is stored only in that browser and sent with each generate
+   request. Use the **Gemini API key** button on the decks screen to replace it.
 
 3. Start the app:
 
@@ -54,21 +60,23 @@ npm run lint    # eslint
    imported with the "Other" preset still builds correctly. If a deployment fails
    with `STATIC_BUILD_NO_OUT_DIR`, set **Settings → Framework Preset** to Next.js
    and clear the Output Directory override.
-3. Before the first deploy, or right after it, open **Settings → Environment
-   Variables** and add `GEMINI_API_KEY`, and optionally `GEMINI_API_KEY_2`
-   (fallback key) and `GEMINI_MODEL` for the Production (and Preview)
-   environments.
-4. Redeploy so the variables are picked up, then open the deployment URL on your
-   phone.
+3. You do not have to set any environment variables: the app asks each visitor
+   for their own key and keeps it in their browser. If you add
+   `GEMINI_API_KEY` on Vercel, requests without a browser key fall back to it
+   (handy for your own use, risky on a public URL). `GEMINI_MODEL` and
+   `GEMINI_API_KEY_2` are optional too.
+4. Redeploy, then open the deployment URL on your phone and paste your key once.
+   It is remembered there on later visits.
 
 Notes for deployment: uploads are limited to 4 MB and generation is capped at 60
-seconds per request (Vercel's Hobby limit). Decks live in the browser, so they do
-not sync between devices. There is no password: anyone who finds the URL can
-generate cards on your Gemini key, so keep the URL to yourself or enable Vercel
-Deployment Protection in the project settings.
+seconds per request (Vercel's Hobby limit). Decks and the key live in the
+browser, so they do not sync between devices: enter the key once per device or
+browser. There is no password, but without a server key any visitor must supply
+their own, so strangers cannot spend yours unless you set `GEMINI_API_KEY`.
 
 ## API
 
 `POST /api/generate` accepts multipart form data with `file` (PDF, max 4 MB) and
-`count` (5–50, default 20) and returns `{ "cards": [{ "front", "back" }] }`. It
-uses `GEMINI_API_KEY`, falling back to `GEMINI_API_KEY_2`.
+`count` (5–50, default 20) and returns `{ "cards": [{ "front", "back" }] }`.
+Send the user's key in the `x-gemini-key` header. Without that header it uses the
+server's `GEMINI_API_KEY`, falling back to `GEMINI_API_KEY_2`.

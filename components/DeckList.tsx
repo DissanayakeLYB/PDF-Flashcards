@@ -11,9 +11,10 @@ type Props = {
   onRename: (id: string, name: string) => void;
   onDelete: (id: string) => void;
   onNew: () => void;
+  onEditKey: () => void;
 };
 
-export default function DeckList({ decks, onOpen, onRename, onDelete, onNew }: Props) {
+export default function DeckList({ decks, onOpen, onRename, onDelete, onNew, onEditKey }: Props) {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [draft, setDraft] = useState("");
 
@@ -139,6 +140,14 @@ export default function DeckList({ decks, onOpen, onRename, onDelete, onNew }: P
           })}
         </ul>
       )}
+
+      <button
+        type="button"
+        onClick={onEditKey}
+        className="mt-auto self-start py-2 text-sm text-muted underline-offset-4 hover:underline"
+      >
+        Gemini API key
+      </button>
     </div>
   );
 }

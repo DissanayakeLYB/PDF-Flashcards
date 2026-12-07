@@ -49,6 +49,7 @@ function fail(message: string, status: number) {
 
 async function requestCards(
   apiKey: string,
+  fromBrowser: boolean,
   model: string,
   pdfBase64: string,
   count: number,
@@ -94,7 +95,13 @@ async function requestCards(
         throw new GenerateError("Gemini is busy right now. Please try again in a moment.", 503, true);
       }
       if (/API key|PERMISSION_DENIED|UNAUTHENTICATED|\b40[13]\b/.test(message)) {
-        throw new GenerateError("The server's Gemini API key was rejected. Check GEMINI_API_KEY.", 502, true);
+        throw new GenerateError(
+          fromBrowser
+            ? "That Gemini API key was rejected. Check it and try again."
+            : "The server's Gemini API key was rejected. Check GEMINI_API_KEY.",
+          fromBrowser ? 401 : 502,
+          true,
+        );
       }
       if (/429|RESOURCE_EXHAUSTED|quota|rate limit/i.test(message)) {
         throw new GenerateError("Gemini is rate limited right now. Wait a moment and try again.", 429, true);
@@ -121,9 +128,11 @@ async function requestCards(
 }
 
 export async function POST(request: Request) {
-  const keys = geminiKeys();
+  // The key saved in the browser wins; server env keys are only a fallback.
+  const browserKey = (request.headers.get("x-gemini-key") ?? "").trim();
+  const keys = browserKey ? [browserKey] : geminiKeys();
   if (keys.length === 0) {
-    return fail("GEMINI_API_KEY is not set on the server.", 500);
+    return fail("Add your Gemini API key first.", 401);
   }
 
   let form: FormData;
@@ -159,7 +168,7 @@ export async function POST(request: Request) {
 
   for (let index = 0; index < keys.length; index += 1) {
     try {
-      const cards = await requestCards(keys[index], model, pdfBase64, count);
+      const cards = await requestCards(keys[index], !!browserKey, model, pdfBase64, count);
       return Response.json({ cards: cards.slice(0, count) });
     } catch (error) {
       const known = error instanceof GenerateError ? error : null;
