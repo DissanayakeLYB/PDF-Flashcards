@@ -15,6 +15,7 @@ type Props = {
   onNew: () => void;
   onImport: (deck: Deck) => void;
   onRestore: (decks: Deck[]) => void;
+  onStudyToday: () => void;
   onEditKey: () => void;
 };
 
@@ -27,6 +28,7 @@ export default function DeckList({
   onNew,
   onImport,
   onRestore,
+  onStudyToday,
   onEditKey,
 }: Props) {
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -35,6 +37,10 @@ export default function DeckList({
   const [notice, setNotice] = useState<string | null>(null);
   const importRef = useRef<HTMLInputElement>(null);
   const backupRef = useRef<HTMLInputElement>(null);
+  const dueTotal = decks.reduce(
+    (sum, deck) => sum + dueIndices(deck.cards, deck.reviews).length,
+    0,
+  );
 
   async function importFile(file: File | null) {
     if (!file) return;
@@ -156,6 +162,15 @@ export default function DeckList({
             Back up all
           </button>
         </div>
+        {dueTotal > 0 ? (
+          <button
+            type="button"
+            onClick={onStudyToday}
+            className="min-h-14 w-full rounded-xl bg-accent px-5 text-base font-semibold text-accent-ink shadow-sm transition hover:brightness-105 active:scale-[0.99] sm:w-auto sm:self-start sm:px-6"
+          >
+            Study {dueTotal} card{dueTotal === 1 ? "" : "s"} due today
+          </button>
+        ) : null}
         {importError ? (
           <p role="alert" className="rounded-xl bg-red-500/10 px-4 py-3 text-sm text-red-600 dark:text-red-400">
             {importError}

@@ -5,12 +5,13 @@ import ApiKey from "@/components/ApiKey";
 import DeckCards from "@/components/DeckCards";
 import DeckList from "@/components/DeckList";
 import StudyView from "@/components/StudyView";
+import TodayView, { type TodayEntry } from "@/components/TodayView";
 import Uploader from "@/components/Uploader";
 import { exportJson, loadDecks, makeDeck, saveDecks } from "@/lib/decks";
 import { newId } from "@/lib/ids";
 import { loadApiKey, saveApiKey } from "@/lib/keys";
 import { exportPdf } from "@/lib/pdf";
-import { schedule } from "@/lib/reviews";
+import { dueIndices, schedule } from "@/lib/reviews";
 import type { Card, Deck } from "@/lib/types";
 
 type View =
@@ -19,7 +20,8 @@ type View =
   | { kind: "key" }
   | { kind: "study"; deckId: string }
   | { kind: "cards"; deckId: string }
-  | { kind: "add-cards"; deckId: string };
+  | { kind: "add-cards"; deckId: string }
+  | { kind: "today" };
 
 /** Drops one card and its review. Other cards keep their own schedule. */
 function removeCard(deck: Deck, cardId: string): Deck {
@@ -35,6 +37,8 @@ export default function Home() {
   const [view, setView] = useState<View>({ kind: "decks" });
   // A deck the browser would not store, so the only copy is in this tab.
   const [unsaved, setUnsaved] = useState<{ deck?: Deck } | null>(null);
+  // The cards of the "due today" round, taken when the round starts.
+  const [todayEntries, setTodayEntries] = useState<TodayEntry[]>([]);
 
   useEffect(() => {
     // Decks and the key live in localStorage, so they can only be read in the browser.
@@ -79,18 +83,42 @@ export default function Home() {
   }
 
 
-  function markCard(deckId: string, cardIndex: number, mark: "know" | "review") {
+  function markCardById(deckId: string, cardId: string, mark: "know" | "review") {
     persist(
       decks.map((deck) => {
         if (deck.id !== deckId) return deck;
-        const card = deck.cards[cardIndex];
-        if (!card) return deck;
+        if (!deck.cards.some((card) => card.id === cardId)) return deck;
         return {
           ...deck,
-          reviews: { ...deck.reviews, [card.id]: schedule(deck.reviews?.[card.id], mark) },
+          reviews: { ...deck.reviews, [cardId]: schedule(deck.reviews?.[cardId], mark) },
         };
       }),
     );
+  }
+
+  function markCard(deckId: string, cardIndex: number, mark: "know" | "review") {
+    const card = decks.find((deck) => deck.id === deckId)?.cards[cardIndex];
+    if (card) markCardById(deckId, card.id, mark);
+  }
+
+  /** Collects every card due today, from every deck, into one round. */
+  function startToday() {
+    const entries: TodayEntry[] = [];
+    for (const deck of decks) {
+      for (const cardIndex of dueIndices(deck.cards, deck.reviews)) {
+        const card = deck.cards[cardIndex];
+        entries.push({
+          deckId: deck.id,
+          deckName: deck.name,
+          cardId: card.id,
+          front: card.front,
+          back: card.back,
+        });
+      }
+    }
+    if (entries.length === 0) return;
+    setTodayEntries(entries);
+    setView({ kind: "today" });
   }
 
   function keepKey(key: string) {
@@ -169,6 +197,12 @@ export default function Home() {
           onMark={(cardIndex, mark) => markCard(studying.id, cardIndex, mark)}
           onExit={() => setView({ kind: "decks" })}
         />
+      ) : view.kind === "today" ? (
+        <TodayView
+          entries={todayEntries}
+          onMark={(entry, mark) => markCardById(entry.deckId, entry.cardId, mark)}
+          onExit={() => setView({ kind: "decks" })}
+        />
       ) : managing ? (
         <DeckCards
           deck={managing}
@@ -222,6 +256,7 @@ export default function Home() {
           onNew={() => setView({ kind: "upload" })}
           onOpen={(deck) => setView({ kind: "study", deckId: deck.id })}
           onCards={(deck) => setView({ kind: "cards", deckId: deck.id })}
+          onStudyToday={startToday}
           onRename={(id, name) =>
             persist(
               decks.map((deck) => (deck.id === id ? { ...deck, name } : deck)),

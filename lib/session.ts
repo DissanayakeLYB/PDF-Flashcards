@@ -14,6 +14,7 @@ export type StudySession = {
 };
 
 const KEY = "pdf-flashcards.session.v1";
+const TODAY_KEY = "pdf-flashcards.today.v1";
 
 function isMark(value: unknown): value is SessionMark {
   return value === "know" || value === "review";
@@ -72,6 +73,70 @@ export function clearSession(deckId?: string): void {
       if (!saved) return;
     }
     window.localStorage.removeItem(KEY);
+  } catch {
+    // Ignore blocked storage.
+  }
+}
+
+/** One card in the cross-deck queue. */
+export type TodayEntry = { deckId: string; cardId: string };
+
+/** A "due today" round that spans several decks. */
+export type TodaySession = {
+  entries: TodayEntry[];
+  index: number;
+  flipped: boolean;
+  /** Keyed by "deckId:cardId". */
+  marks: Record<string, SessionMark>;
+};
+
+export function loadTodaySession(): TodaySession | null {
+  try {
+    const raw = window.localStorage.getItem(TODAY_KEY);
+    if (!raw) return null;
+    const parsed: unknown = JSON.parse(raw);
+    if (!parsed || typeof parsed !== "object") return null;
+    const value = parsed as Partial<TodaySession>;
+
+    if (!Array.isArray(value.entries)) return null;
+    const entries: TodayEntry[] = [];
+    for (const entry of value.entries) {
+      if (!entry || typeof entry !== "object") continue;
+      const { deckId, cardId } = entry as Partial<TodayEntry>;
+      if (typeof deckId === "string" && typeof cardId === "string") entries.push({ deckId, cardId });
+    }
+    if (entries.length === 0) return null;
+
+    const marks: Record<string, SessionMark> = {};
+    if (value.marks && typeof value.marks === "object") {
+      for (const [key, mark] of Object.entries(value.marks)) {
+        if (isMark(mark)) marks[key] = mark;
+      }
+    }
+
+    const index = typeof value.index === "number" && Number.isFinite(value.index) ? value.index : 0;
+    return {
+      entries,
+      index: Math.max(0, Math.min(Math.round(index), entries.length - 1)),
+      flipped: value.flipped === true,
+      marks,
+    };
+  } catch {
+    return null;
+  }
+}
+
+export function saveTodaySession(session: TodaySession): void {
+  try {
+    window.localStorage.setItem(TODAY_KEY, JSON.stringify(session));
+  } catch {
+    // Storage can be full or blocked; the round still works in this tab.
+  }
+}
+
+export function clearTodaySession(): void {
+  try {
+    window.localStorage.removeItem(TODAY_KEY);
   } catch {
     // Ignore blocked storage.
   }
