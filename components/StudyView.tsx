@@ -2,11 +2,13 @@
 
 import { useEffect, useRef, useState } from "react";
 import { dueIndices } from "@/lib/reviews";
+import { clearSession, loadSession, orderFromIds, saveSession } from "@/lib/session";
 import type { Card, Reviews } from "@/lib/types";
 
 type Mark = "know" | "review";
 
 type Props = {
+  deckId: string;
   cards: Card[];
   title: string;
   reviews: Reviews;
@@ -14,21 +16,71 @@ type Props = {
   onExit: () => void;
 };
 
-export default function StudyView({ cards, title, reviews, onMark, onExit }: Props) {
-  // Cards due today are studied first; a deck with nothing due studies in full.
-  const [{ order: firstOrder, dueOnly: firstDueOnly }] = useState(() => {
+export default function StudyView({ deckId, cards, title, reviews, onMark, onExit }: Props) {
+  // A round left open in a closed tab comes back at the same card.
+  const [initial] = useState(() => {
+    const saved = loadSession(deckId);
+    if (saved) {
+      const order = orderFromIds(saved.orderIds, cards);
+      if (order.length > 0) {
+        const marks: Record<number, Mark> = {};
+        for (const [id, mark] of Object.entries(saved.marks)) {
+          const at = cards.findIndex((card) => card.id === id);
+          if (at >= 0 && order.includes(at)) marks[at] = mark;
+        }
+        return {
+          order,
+          dueOnly: saved.dueOnly,
+          index: Math.min(saved.index, order.length - 1),
+          flipped: saved.flipped,
+          marks,
+          resumed: true,
+        };
+      }
+    }
+
+    // Cards due today are studied first; a deck with nothing due studies in full.
     const due = dueIndices(cards, reviews);
-    return due.length > 0
-      ? { order: due, dueOnly: true }
-      : { order: cards.map((_, cardIndex) => cardIndex), dueOnly: false };
+    return {
+      order: due.length > 0 ? due : cards.map((_, cardIndex) => cardIndex),
+      dueOnly: due.length > 0,
+      index: 0,
+      flipped: false,
+      marks: {} as Record<number, Mark>,
+      resumed: false,
+    };
   });
-  const [order, setOrder] = useState<number[]>(firstOrder);
-  const [dueOnly, setDueOnly] = useState(firstDueOnly);
-  const [index, setIndex] = useState(0);
-  const [flipped, setFlipped] = useState(false);
-  const [marks, setMarks] = useState<Record<number, Mark>>({});
+  const [order, setOrder] = useState<number[]>(initial.order);
+  const [dueOnly, setDueOnly] = useState(initial.dueOnly);
+  const [index, setIndex] = useState(initial.index);
+  const [flipped, setFlipped] = useState(initial.flipped);
+  const [marks, setMarks] = useState<Record<number, Mark>>(initial.marks);
   const [finished, setFinished] = useState(false);
   const touchStart = useRef<{ x: number; y: number } | null>(null);
+
+  // Every change is saved, so a refresh or a closed tab can continue.
+  useEffect(() => {
+    if (finished) {
+      clearSession(deckId);
+      return;
+    }
+    saveSession({
+      deckId,
+      orderIds: order.map((cardIndex) => cards[cardIndex].id),
+      index,
+      flipped,
+      marks: Object.fromEntries(
+        Object.entries(marks).map(([at, mark]) => [cards[Number(at)].id, mark]),
+      ),
+      dueOnly,
+    });
+  }, [deckId, cards, order, index, flipped, marks, dueOnly, finished]);
+
+  /** Leaving the deck ends the round; the next visit starts at the top. */
+  function exit() {
+    clearSession(deckId);
+    onExit();
+  }
 
   const total = order.length;
   const card = cards[order[index]];
@@ -172,7 +224,7 @@ export default function StudyView({ cards, title, reviews, onMark, onExit }: Pro
         <div className="mt-auto flex flex-col gap-3">
           <button
             type="button"
-            onClick={onExit}
+            onClick={exit}
             className="min-h-14 rounded-xl border border-line bg-surface px-4 text-base font-medium transition hover:border-accent/40"
           >
             Back to decks
@@ -190,11 +242,12 @@ export default function StudyView({ cards, title, reviews, onMark, onExit }: Pro
           <p className="text-base text-muted">
             {index + 1} / {total}
             {dueOnly ? " · due today" : ""}
+          {initial.resumed ? " · continued" : ""}
           </p>
         </div>
         <button
           type="button"
-          onClick={onExit}
+          onClick={exit}
           className="min-h-10 shrink-0 rounded-lg px-3 text-base text-muted transition hover:text-ink"
         >
           Close

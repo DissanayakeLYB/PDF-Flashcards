@@ -162,6 +162,7 @@ export default function Home() {
       ) : studying ? (
         <StudyView
           key={studying.id}
+          deckId={studying.id}
           cards={studying.cards}
           title={studying.name}
           reviews={studying.reviews ?? {}}

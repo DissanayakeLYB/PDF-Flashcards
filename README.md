@@ -21,6 +21,10 @@ card's own ID, so editing or deleting one card leaves the dates of the other
 cards alone; the dates also travel with an exported deck and come back on
 import.
 
+A round is saved as you go. Close the tab in the middle of a deck and the same
+card comes back, with the cards you already marked and the card's flipped side.
+**Close** ends the round, so the next visit starts at the first card again.
+
 ## Setup
 
 1. Install dependencies:
