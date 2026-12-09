@@ -58,6 +58,18 @@ import.
 Run `npm run dev` and open the LAN address Next.js prints (for example
 `http://192.168.1.20:3000`). Both devices must be on the same Wi-Fi network.
 
+## Install it and study offline
+
+On a phone, open the site and choose **Add to Home screen** (Safari) or
+**Install app** (Chrome). It then opens without the browser bars and keeps its
+own icon.
+
+After the first visit the app saves its own pages and scripts, so the decks,
+the review dates and studying all keep working with no network. Only making a
+new deck needs Gemini, which needs a connection. The offline cache is on for a
+production build (`npm run build` then `npm start`) and off in `npm run dev`,
+so development always shows the newest code.
+
 ## Commands
 
 ```bash
