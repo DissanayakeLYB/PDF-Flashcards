@@ -103,7 +103,9 @@ Notes for deployment: uploads are limited to 4 MB and each generation call is
 capped at 120 seconds. A deck is built in slices of 25 cards, one request each,
 so a long deck is many short calls instead of one call that times out; the
 progress bar counts the cards that have landed, and **Stop and keep N cards**
-ends the run early with the cards made so far saved as the deck. If Gemini is
+ends the run early with the cards made so far saved as the deck. The PDF goes to
+Gemini once per run and is deleted when the run ends, so a 100-card deck does
+not upload the file four times. If Gemini is
 busy or rate limited, the server waits 2 seconds and then 6 seconds and asks
 again, and the browser retries a busy slice twice more before it shows an error,
 so a long deck usually finishes without you touching it. Decks and the key live in the
@@ -113,9 +115,17 @@ their own, so strangers cannot spend yours unless you set `GEMINI_API_KEY`.
 
 ## API
 
-`POST /api/generate` accepts multipart form data with `file` (PDF, max 4 MB) and
-`count` (1–40 cards for this call, default 20) and returns
-`{ "cards": [{ "front", "back" }], "partial": false }`. `partial` is `true` when
+`POST /api/pdf` takes the same `file` (PDF, max 4 MB) and sends it to Gemini's
+file store once. It returns `{ "name", "uri", "mimeType", "expiresAt" }`. The
+app then sends `fileUri` and `fileName` to `/api/generate` instead of the PDF
+bytes, so a long deck uploads the PDF once, not once per batch. When the deck is
+finished or stopped, the app calls `DELETE /api/pdf?name=files/...` to remove
+the upload; Gemini also drops it after 48 hours.
+
+`POST /api/generate` accepts multipart form data with either `file` (PDF, max
+4 MB) or `fileUri` (a PDF already uploaded with `/api/pdf`), plus `count` (1–40
+cards for this call, default 20). It returns
+`{ "cards": [{ "id", "front", "back" }], "partial": false }`. `partial` is `true` when
 Gemini stopped early, in which case the cards it did finish are still returned.
 Pass `exclude` as a JSON array of card fronts the deck already holds — they are
 listed in the prompt so the new slice does not repeat them. That is how the app

@@ -71,6 +71,11 @@ const RATE = /429|RESOURCE_EXHAUSTED|quota|rate limit/i;
 function classify(error: unknown, fromBrowser: boolean): GenerateError {
   const message = messageOf(error);
 
+  // A deleted or expired upload is reported as a permission error too, so it
+  // is checked first: the key is fine, the PDF is gone.
+  if (/permission to access the File|File .* (?:not exist|expired)|\b404\b/i.test(message)) {
+    return new GenerateError("That PDF is no longer on Gemini. Choose the PDF again.", 400);
+  }
   if (/API key|PERMISSION_DENIED|UNAUTHENTICATED|\b40[13]\b/.test(message)) {
     return new GenerateError(
       fromBrowser
@@ -88,11 +93,16 @@ function classify(error: unknown, fromBrowser: boolean): GenerateError {
 
 type Result = { cards: Card[]; partial: boolean };
 
+/** The PDF itself, or the file already uploaded to Gemini. */
+type PdfPart =
+  | { inlineData: { mimeType: string; data: string } }
+  | { fileData: { fileUri: string; mimeType: string } };
+
 async function requestCards(
   apiKey: string,
   fromBrowser: boolean,
   model: string,
-  pdfBase64: string,
+  pdf: PdfPart,
   count: number,
   exclude: string[],
 ): Promise<Result> {
@@ -107,10 +117,7 @@ async function requestCards(
       // Streaming lets us keep the cards that arrived before a reply breaks off.
       const stream = await ai.models.generateContentStream({
         model,
-        contents: [
-          { inlineData: { mimeType: "application/pdf", data: pdfBase64 } },
-          { text: prompt(count, exclude) },
-        ],
+        contents: [pdf, { text: prompt(count, exclude) }],
         config: {
           responseMimeType: "application/json",
           responseSchema,
@@ -200,20 +207,38 @@ export async function POST(request: Request) {
     return fail("The upload could not be read. Try again.", 400);
   }
 
-  const file = form.get("file");
-  if (!(file instanceof File) || file.size === 0) {
-    return fail("Choose a PDF file first.", 400);
-  }
+  // The browser sends the PDF once to /api/pdf, then points every batch at it.
+  const fileUri = String(form.get("fileUri") ?? "").trim();
+  let pdf: PdfPart;
 
-  const looksLikePdf =
-    file.type === "application/pdf" ||
-    (file.type === "" && file.name.toLowerCase().endsWith(".pdf"));
-  if (!looksLikePdf || !file.name.toLowerCase().endsWith(".pdf")) {
-    return fail("That file is not a PDF. Please choose a PDF file.", 415);
-  }
+  if (fileUri) {
+    if (!/^https:\/\/generativelanguage\.googleapis\.com\/v1(?:beta)?\/files\/[A-Za-z0-9_-]+$/.test(fileUri)) {
+      return fail("The uploaded PDF could not be read. Choose the PDF again.", 400);
+    }
+    pdf = { fileData: { fileUri, mimeType: "application/pdf" } };
+  } else {
+    const file = form.get("file");
+    if (!(file instanceof File) || file.size === 0) {
+      return fail("Choose a PDF file first.", 400);
+    }
 
-  if (file.size > MAX_BYTES) {
-    return fail("That PDF is too large. The limit is 4 MB.", 413);
+    const looksLikePdf =
+      file.type === "application/pdf" ||
+      (file.type === "" && file.name.toLowerCase().endsWith(".pdf"));
+    if (!looksLikePdf || !file.name.toLowerCase().endsWith(".pdf")) {
+      return fail("That file is not a PDF. Please choose a PDF file.", 415);
+    }
+
+    if (file.size > MAX_BYTES) {
+      return fail("That PDF is too large. The limit is 4 MB.", 413);
+    }
+
+    pdf = {
+      inlineData: {
+        mimeType: "application/pdf",
+        data: Buffer.from(await file.arrayBuffer()).toString("base64"),
+      },
+    };
   }
 
   const requested = Number(form.get("count") ?? 20);
@@ -241,12 +266,11 @@ export async function POST(request: Request) {
       .map((value) => value.trim().slice(0, 300));
   }
 
-  const pdfBase64 = Buffer.from(await file.arrayBuffer()).toString("base64");
   const model = process.env.GEMINI_MODEL || DEFAULT_MODEL;
 
   for (let index = 0; index < keys.length; index += 1) {
     try {
-      const result = await requestCards(keys[index], !!browserKey, model, pdfBase64, count, exclude);
+      const result = await requestCards(keys[index], !!browserKey, model, pdf, count, exclude);
       return Response.json({ cards: result.cards.slice(0, count), partial: result.partial });
     } catch (error) {
       const known = error instanceof GenerateError ? error : null;

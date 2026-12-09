@@ -29,6 +29,7 @@ export default function Uploader({
   const [file, setFile] = useState<File | null>(null);
   const [count, setCount] = useState(20);
   const [busy, setBusy] = useState(false);
+  const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [keyProblem, setKeyProblem] = useState(false);
   const [made, setMade] = useState(0);
@@ -82,6 +83,59 @@ export default function Uploader({
     const seen = new Set<string>((excludeFronts ?? []).map(keyOf));
     let problem: { message: string; keyProblem: boolean } | null = null;
 
+    /** Sends the PDF to Gemini once; every batch then points at the upload. */
+    async function uploadPdf(): Promise<{ uri: string; name: string }> {
+      for (let attempt = 0; ; attempt += 1) {
+        const body = new FormData();
+        body.append("file", pdf);
+        const response = await fetch("/api/pdf", {
+          method: "POST",
+          headers: { "x-gemini-key": apiKey },
+          body,
+        });
+        const data = await response.json().catch(() => ({}));
+
+        if (!response.ok) {
+          if ((response.status === 429 || response.status === 503) && attempt < 2) {
+            await new Promise((resolve) => setTimeout(resolve, attempt === 0 ? 2000 : 5000));
+            continue;
+          }
+          throw Object.assign(
+            new Error(data.error ?? "The PDF could not be sent to Gemini. Please try again."),
+            { keyProblem: response.status === 401 || response.status === 429 },
+          );
+        }
+
+        if (typeof data.uri !== "string" || typeof data.name !== "string") {
+          throw new Error("Gemini did not return the uploaded PDF. Please try again.");
+        }
+        return { uri: data.uri, name: data.name };
+      }
+    }
+
+    /** The uploaded copy is only needed while the deck is being made. */
+    function releasePdf(name: string) {
+      void fetch(`/api/pdf?name=${encodeURIComponent(name)}`, {
+        method: "DELETE",
+        headers: { "x-gemini-key": apiKey },
+      }).catch(() => {});
+    }
+
+    setUploading(true);
+    let source: { uri: string; name: string };
+    try {
+      source = await uploadPdf();
+    } catch (error) {
+      setUploading(false);
+      setBusy(false);
+      if (cancelled.current) return;
+      const known = error as { message?: string; keyProblem?: boolean };
+      setKeyProblem(known.keyProblem === true);
+      setError(known.message ?? "The PDF could not be sent to Gemini. Please try again.");
+      return;
+    }
+    setUploading(false);
+
     /** Asks for one slice, and asks again when Gemini is busy or rate limited. */
     async function askForCards(wanted: number): Promise<Response> {
       for (let attempt = 0; ; attempt += 1) {
@@ -90,7 +144,8 @@ export default function Uploader({
 
         try {
           const body = new FormData();
-          body.append("file", pdf);
+          body.append("fileUri", source.uri);
+          body.append("fileName", source.name);
           body.append("count", String(wanted));
           const done = [...(excludeFronts ?? []), ...cards.map((card) => card.front)];
           if (done.length > 0) {
@@ -155,6 +210,8 @@ export default function Uploader({
       }
     }
 
+    // The deck is made, stopped or failed: the uploaded copy can go.
+    releasePdf(source.name);
     setBusy(false);
 
     if (cards.length === 0) {
@@ -273,9 +330,11 @@ export default function Uploader({
             />
           </div>
           <p className="text-center text-sm text-muted">
-            {made > 0
-              ? `${made} of ${count} cards made…`
-              : "Gemini is reading your PDF. This usually takes under a minute."}
+            {uploading
+              ? "Sending the PDF to Gemini…"
+              : made > 0
+                ? `${made} of ${count} cards made…`
+                : "Gemini is reading your PDF. This usually takes under a minute."}
           </p>
           <button
             type="button"
