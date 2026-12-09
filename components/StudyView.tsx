@@ -326,6 +326,7 @@ export default function StudyView({ deckId, cards, title, reviews, onMark, onExi
           >
             <span className="text-xs font-medium tracking-[0.2em] text-muted uppercase">Back</span>
             <p className="text-xl leading-relaxed text-pretty sm:text-2xl">{card.back}</p>
+            {card.page ? <span className="text-sm text-muted">From page {card.page}</span> : null}
           </div>
         </div>
       </button>

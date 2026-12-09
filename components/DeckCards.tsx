@@ -213,6 +213,9 @@ export default function DeckCards({
                       {cardIndex + 1}. {card.front}
                     </p>
                     <p className="text-base text-muted break-words">{card.back}</p>
+                    {card.page ? (
+                      <p className="text-sm text-muted">From page {card.page}</p>
+                    ) : null}
                   </div>
                   <div className="flex gap-2">
                     <button

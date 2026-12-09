@@ -127,7 +127,12 @@ export function buildDeckPdf(deck: Deck): Uint8Array<ArrayBuffer> {
 
   deck.cards.forEach((card, index) => {
     const front = wrap(`${index + 1}. ${card.front}`, 12, true, CONTENT_WIDTH);
-    const back = wrap(card.back, 11, false, CONTENT_WIDTH);
+    const back = wrap(
+      card.page ? `${card.back} (page ${card.page})` : card.back,
+      11,
+      false,
+      CONTENT_WIDTH,
+    );
     const needed = front.length * 16 + back.length * 15;
 
     if (needed < PAGE_HEIGHT - 2 * MARGIN - 40 && y - needed < BOTTOM) newPage();

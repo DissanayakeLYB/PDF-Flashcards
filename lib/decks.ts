@@ -235,6 +235,38 @@ export function exportCsv(deck: Deck): void {
   );
 }
 
+/** Bytes the saved decks take in this browser, for the storage line. */
+export function deckBytes(): number {
+  try {
+    return window.localStorage.getItem(KEY)?.length ?? 0;
+  } catch {
+    return 0;
+  }
+}
+
+export function formatBytes(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+/** A tab-separated file that Anki's text import reads without column mapping. */
+export function exportAnki(deck: Deck): void {
+  const cell = (text: string) => text.replace(/\t/g, " ").replace(/\r?\n/g, "<br>");
+  const rows = deck.cards.map((card) => `${cell(card.front)}\t${cell(card.back)}`);
+  const file = [
+    "#separator:tab",
+    "#html:true",
+    `#deck:${deck.name.replace(/[\t\r\n]+/g, " ").trim() || "PDF Flashcards"}`,
+    ...rows,
+  ].join("\n");
+
+  downloadBlob(
+    `${safeName(deck.name)}-anki.txt`,
+    new Blob([file], { type: "text/plain;charset=utf-8" }),
+  );
+}
+
 export function exportJson(deck: Deck): void {
   downloadBlob(
     `${safeName(deck.name)}.json`,

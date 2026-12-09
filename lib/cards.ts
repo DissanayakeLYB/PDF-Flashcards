@@ -17,10 +17,13 @@ function cleanCards(list: unknown[]): Card[] {
     seen.add(key);
 
     const id = typeof (item as Card).id === "string" ? (item as Card).id : newId();
+    const rawPage = (item as Card).page;
+    const page = typeof rawPage === "string" ? rawPage.trim().slice(0, 20) : "";
     cards.push({
       id,
       front: front.slice(0, 300),
       back: back.slice(0, 1000),
+      ...(page ? { page } : {}),
     });
   }
 

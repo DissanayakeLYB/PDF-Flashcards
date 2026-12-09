@@ -3,12 +3,16 @@
 Upload one PDF, get flashcards from Gemini, and study them on the same page.
 On first launch the app asks for your own Gemini API key and keeps it in
 localStorage, so it stays on the device you enter it on. Decks are saved in
-localStorage too and can be exported as CSV, JSON or a printable PDF; a JSON
-export can be imported again with **Import deck**, which is how a deck moves to
-a new browser or phone. **Back up all** writes every deck, with its review
+localStorage too and can be exported as CSV, JSON, a printable PDF or a
+tab-separated **Anki** file that Anki's text import reads without column
+mapping; a JSON export can be imported again with **Import deck**, which is how
+a deck moves to a new browser or phone. When Gemini can tell, each card also
+keeps the PDF page its fact came from, shown under the answer. **Back up all** writes every deck, with its review
 dates, into one file, and **Restore backup** reads that file back; a deck that
 is already in the browser is left alone, so a restore never overwrites your
-current copy. **Cards** on a deck opens the card list, where a card
+current copy. **Delete** can be undone from the bar that appears for ten
+seconds. The deck count line shows how much of the browser's storage the decks
+take, and a search box appears once there are four decks. **Cards** on a deck opens the card list, where a card
 can be edited or deleted, a card can be typed in by hand, and **Add more from
 the PDF** makes extra cards from the same PDF while skipping the cards the deck
 already has. Built for one user, works on a phone, no sign-in.
@@ -129,7 +133,8 @@ the upload; Gemini also drops it after 48 hours.
 `POST /api/generate` accepts multipart form data with either `file` (PDF, max
 4 MB) or `fileUri` (a PDF already uploaded with `/api/pdf`), plus `count` (1–40
 cards for this call, default 20). It returns
-`{ "cards": [{ "id", "front", "back" }], "partial": false }`. `partial` is `true` when
+`{ "cards": [{ "id", "front", "back", "page" }], "partial": false }`, where
+`page` is the PDF page the fact came from, or an empty string. `partial` is `true` when
 Gemini stopped early, in which case the cards it did finish are still returned.
 Pass `exclude` as a JSON array of card fronts the deck already holds — they are
 listed in the prompt so the new slice does not repeat them. That is how the app

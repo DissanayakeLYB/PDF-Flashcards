@@ -133,7 +133,7 @@ export default function Home() {
   const lostDeck = unsaved?.deck;
 
   return (
-    <main className="flex min-h-dvh w-full flex-col px-5 pt-8 pb-10 sm:px-8 sm:pt-12 lg:px-12 2xl:px-16">
+    <main className="flex min-h-dvh w-full flex-col">
       {unsaved ? (
         <div
           role="alert"
@@ -264,6 +264,11 @@ export default function Home() {
             )
           }
           onDelete={(id) => persist(decks.filter((deck) => deck.id !== id))}
+          onUndelete={(deck, index) => {
+            const next = [...decks];
+            next.splice(Math.min(Math.max(index, 0), next.length), 0, deck);
+            persist(next, deck);
+          }}
           onImport={(deck) => persist([deck, ...decks], deck)}
           onRestore={(restored) => persist([...restored, ...decks])}
           onEditKey={() => setView({ kind: "key" })}

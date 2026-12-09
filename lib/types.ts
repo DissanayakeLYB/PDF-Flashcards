@@ -3,6 +3,8 @@ export type Card = {
   id: string;
   front: string;
   back: string;
+  /** The PDF page the fact came from, when Gemini could tell. */
+  page?: string;
 };
 
 /** How well a card was known in a study round. */

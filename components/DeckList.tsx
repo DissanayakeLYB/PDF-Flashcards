@@ -1,7 +1,16 @@
 "use client";
 
-import { useRef, useState } from "react";
-import { exportAllDecks, exportCsv, exportJson, readBackup, readImportedDeck } from "@/lib/decks";
+import { useEffect, useRef, useState } from "react";
+import {
+  deckBytes,
+  exportAllDecks,
+  exportAnki,
+  exportCsv,
+  exportJson,
+  formatBytes,
+  readBackup,
+  readImportedDeck,
+} from "@/lib/decks";
 import { dueIndices } from "@/lib/reviews";
 import { exportPdf } from "@/lib/pdf";
 import type { Deck } from "@/lib/types";
@@ -12,6 +21,7 @@ type Props = {
   onCards: (deck: Deck) => void;
   onRename: (id: string, name: string) => void;
   onDelete: (id: string) => void;
+  onUndelete: (deck: Deck, index: number) => void;
   onNew: () => void;
   onImport: (deck: Deck) => void;
   onRestore: (decks: Deck[]) => void;
@@ -25,6 +35,7 @@ export default function DeckList({
   onCards,
   onRename,
   onDelete,
+  onUndelete,
   onNew,
   onImport,
   onRestore,
@@ -35,12 +46,38 @@ export default function DeckList({
   const [draft, setDraft] = useState("");
   const [importError, setImportError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [query, setQuery] = useState("");
+  const [removed, setRemoved] = useState<{ deck: Deck; index: number } | null>(null);
   const importRef = useRef<HTMLInputElement>(null);
   const backupRef = useRef<HTMLInputElement>(null);
+
+  // How much room the decks take, so a full browser is not a surprise. This
+  // screen only renders in the browser, after the decks have been read.
+  const used = deckBytes();
+
+  // The undo offer goes away on its own after a few seconds.
+  useEffect(() => {
+    if (!removed) return;
+    const timer = setTimeout(() => setRemoved(null), 10000);
+    return () => clearTimeout(timer);
+  }, [removed]);
+
   const dueTotal = decks.reduce(
     (sum, deck) => sum + dueIndices(deck.cards, deck.reviews).length,
     0,
   );
+
+  const search = query.trim().toLowerCase();
+  const shown = search
+    ? decks.filter(
+        (deck) =>
+          deck.name.toLowerCase().includes(search) ||
+          deck.cards.some(
+            (card) =>
+              card.front.toLowerCase().includes(search) || card.back.toLowerCase().includes(search),
+          ),
+      )
+    : decks;
 
   async function importFile(file: File | null) {
     if (!file) return;
@@ -106,7 +143,9 @@ export default function DeckList({
         <div>
           <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">Your decks</h1>
           <p className="mt-1 text-base text-muted">
-            {decks.length === 0 ? "Saved on this device" : `${decks.length} saved on this device`}
+            {decks.length === 0
+              ? "Saved on this device"
+              : `${decks.length} saved on this device · ${formatBytes(used)} used`}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -162,6 +201,16 @@ export default function DeckList({
             Back up all
           </button>
         </div>
+        {decks.length >= 4 ? (
+          <input
+            type="search"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            placeholder="Search decks and cards"
+            aria-label="Search decks and cards"
+            className="min-h-11 w-full rounded-xl border border-line bg-surface px-4 text-base outline-none transition focus:border-accent sm:max-w-sm"
+          />
+        ) : null}
         {dueTotal > 0 ? (
           <button
             type="button"
@@ -170,6 +219,24 @@ export default function DeckList({
           >
             Study {dueTotal} card{dueTotal === 1 ? "" : "s"} due today
           </button>
+        ) : null}
+        {removed ? (
+          <div
+            role="status"
+            className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-surface px-4 py-3 shadow-sm"
+          >
+            <p className="text-sm">Deleted “{removed.deck.name}”.</p>
+            <button
+              type="button"
+              onClick={() => {
+                onUndelete(removed.deck, removed.index);
+                setRemoved(null);
+              }}
+              className="min-h-10 rounded-lg bg-accent px-4 text-sm font-semibold text-accent-ink"
+            >
+              Undo
+            </button>
+          </div>
         ) : null}
         {importError ? (
           <p role="alert" className="rounded-xl bg-red-500/10 px-4 py-3 text-sm text-red-600 dark:text-red-400">
@@ -188,9 +255,20 @@ export default function DeckList({
           <p className="text-lg font-medium">No decks yet</p>
           <p className="mt-2 text-base text-muted">Upload a PDF to make your first deck.</p>
         </div>
+      ) : shown.length === 0 ? (
+        <div className="rounded-2xl border border-dashed border-line bg-surface/60 p-10 text-center">
+          <p className="text-lg font-medium">No decks match “{query.trim()}”</p>
+          <button
+            type="button"
+            onClick={() => setQuery("")}
+            className="mt-3 min-h-11 rounded-lg px-3 text-sm text-muted underline-offset-4 hover:text-ink hover:underline"
+          >
+            Clear the search
+          </button>
+        </div>
       ) : (
         <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
-          {decks.map((deck) => {
+          {shown.map((deck) => {
             const editing = editingId === deck.id;
             const due = dueIndices(deck.cards, deck.reviews).length;
             return (
@@ -265,6 +343,13 @@ export default function DeckList({
                   </button>
                   <button
                     type="button"
+                    onClick={() => exportAnki(deck)}
+                    className="min-h-10 rounded-lg border border-line px-3.5 font-medium transition hover:border-accent/40"
+                  >
+                    Anki
+                  </button>
+                  <button
+                    type="button"
                     onClick={() => exportCsv(deck)}
                     className="min-h-10 rounded-lg border border-line px-3.5 font-medium transition hover:border-accent/40"
                   >
@@ -287,9 +372,9 @@ export default function DeckList({
                   <button
                     type="button"
                     onClick={() => {
-                      if (window.confirm(`Delete "${deck.name}"? This cannot be undone.`)) {
-                        onDelete(deck.id);
-                      }
+                      const at = decks.findIndex((item) => item.id === deck.id);
+                      onDelete(deck.id);
+                      setRemoved({ deck, index: at });
                     }}
                     className="min-h-10 rounded-lg px-3.5 font-medium text-red-600 transition hover:bg-red-500/10 dark:text-red-400"
                   >

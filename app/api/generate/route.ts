@@ -13,7 +13,7 @@ const MAX_BATCH = 40;
 const INSTRUCTION =
   "Make flashcards from the attached document. Use only facts from the document. " +
   "Make each card test one idea. Keep the front short. Keep the back to one or two sentences. " +
-  "Do not repeat cards.";
+  "Put the page number where the fact appears in the page field. Do not repeat cards.";
 
 const responseSchema = {
   type: "array",
@@ -28,9 +28,15 @@ const responseSchema = {
         type: "string",
         description: "A short, correct answer of one or two sentences.",
       },
+      page: {
+        type: "string",
+        description:
+          "The number of the page this fact appears on, for example \"12\". " +
+          "Use an empty string when the page cannot be told.",
+      },
     },
-    required: ["front", "back"],
-    propertyOrdering: ["front", "back"],
+    required: ["front", "back", "page"],
+    propertyOrdering: ["front", "back", "page"],
   },
 };
 
