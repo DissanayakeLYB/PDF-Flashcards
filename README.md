@@ -5,7 +5,10 @@ On first launch the app asks for your own Gemini API key and keeps it in
 localStorage, so it stays on the device you enter it on. Decks are saved in
 localStorage too and can be exported as CSV, JSON or a printable PDF; a JSON
 export can be imported again with **Import deck**, which is how a deck moves to
-a new browser or phone. **Cards** on a deck opens the card list, where a card
+a new browser or phone. **Back up all** writes every deck, with its review
+dates, into one file, and **Restore backup** reads that file back; a deck that
+is already in the browser is left alone, so a restore never overwrites your
+current copy. **Cards** on a deck opens the card list, where a card
 can be edited or deleted, a card can be typed in by hand, and **Add more from
 the PDF** makes extra cards from the same PDF while skipping the cards the deck
 already has. Built for one user, works on a phone, no sign-in.

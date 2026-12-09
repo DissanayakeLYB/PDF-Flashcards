@@ -133,6 +133,71 @@ export function readImportedDeck(raw: unknown): Deck | null {
   return deck;
 }
 
+/** One deck from a backup file, keeping its ID and review history. */
+function readBackupDeck(value: unknown): Deck | null {
+  if (!value || typeof value !== "object") return null;
+  const source = value as {
+    id?: unknown;
+    name?: unknown;
+    createdAt?: unknown;
+    cards?: unknown;
+    reviews?: unknown;
+  };
+  if (!Array.isArray(source.cards)) return null;
+
+  let cards: Card[];
+  try {
+    cards = parseCards(source.cards);
+  } catch {
+    return null;
+  }
+
+  const deck: Deck = {
+    id: typeof source.id === "string" && source.id.trim() !== "" ? source.id : newId(),
+    name:
+      typeof source.name === "string" && source.name.trim() !== ""
+        ? source.name.trim().slice(0, 200)
+        : "Imported deck",
+    createdAt:
+      typeof source.createdAt === "string" && !Number.isNaN(Date.parse(source.createdAt))
+        ? source.createdAt
+        : new Date().toISOString(),
+    cards,
+  };
+
+  const reviews = readReviews(source.reviews, cards);
+  if (Object.keys(reviews).length > 0) deck.reviews = reviews;
+  return deck;
+}
+
+/**
+ * Reads a backup of every deck, or a plain list of decks. Returns null when the
+ * content holds no deck this app can use.
+ */
+export function readBackup(raw: unknown): Deck[] | null {
+  if (!raw || typeof raw !== "object") return null;
+  const nested = (raw as { decks?: unknown }).decks;
+  const list = Array.isArray(raw) ? raw : Array.isArray(nested) ? nested : null;
+  if (!list) return null;
+
+  const decks = list.map(readBackupDeck).filter((deck): deck is Deck => deck !== null);
+  return decks.length > 0 ? decks : null;
+}
+
+/** One file with every deck, its cards and its review dates. */
+export function exportAllDecks(decks: Deck[]): void {
+  const backup = {
+    app: "pdf-flashcards",
+    version: 1,
+    exportedAt: new Date().toISOString(),
+    decks,
+  };
+  downloadBlob(
+    `flashcards-backup-${new Date().toISOString().slice(0, 10)}.json`,
+    new Blob([JSON.stringify(backup, null, 2)], { type: "application/json" }),
+  );
+}
+
 export function makeDeck(name: string, cards: Card[]): Deck {
   return {
     id: newId(),

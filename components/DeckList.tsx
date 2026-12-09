@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { exportCsv, exportJson, readImportedDeck } from "@/lib/decks";
+import { exportAllDecks, exportCsv, exportJson, readBackup, readImportedDeck } from "@/lib/decks";
 import { dueIndices } from "@/lib/reviews";
 import { exportPdf } from "@/lib/pdf";
 import type { Deck } from "@/lib/types";
@@ -14,6 +14,7 @@ type Props = {
   onDelete: (id: string) => void;
   onNew: () => void;
   onImport: (deck: Deck) => void;
+  onRestore: (decks: Deck[]) => void;
   onEditKey: () => void;
 };
 
@@ -25,12 +26,15 @@ export default function DeckList({
   onDelete,
   onNew,
   onImport,
+  onRestore,
   onEditKey,
 }: Props) {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [draft, setDraft] = useState("");
   const [importError, setImportError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const importRef = useRef<HTMLInputElement>(null);
+  const backupRef = useRef<HTMLInputElement>(null);
 
   async function importFile(file: File | null) {
     if (!file) return;
@@ -50,6 +54,44 @@ export default function DeckList({
       return;
     }
     onImport(deck);
+  }
+
+  async function restoreFile(file: File | null) {
+    if (!file) return;
+    setImportError(null);
+    setNotice(null);
+
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(await file.text());
+    } catch {
+      setImportError("That file is not JSON. Choose a backup file made by Back up all.");
+      return;
+    }
+
+    const restored = readBackup(parsed);
+    if (!restored) {
+      setImportError("That file holds no decks this app can use. Choose a backup file made by Back up all.");
+      return;
+    }
+
+    // A deck already in the browser stays as it is; a backup never overwrites it.
+    const here = new Set(decks.map((deck) => deck.id));
+    const fresh = restored.filter((deck) => !here.has(deck.id));
+    const skipped = restored.length - fresh.length;
+
+    if (fresh.length === 0) {
+      setNotice(
+        `Nothing to add: ${restored.length === 1 ? "that deck is" : `all ${restored.length} decks are`} already here.`,
+      );
+      return;
+    }
+
+    onRestore(fresh);
+    setNotice(
+      `Restored ${fresh.length} deck${fresh.length === 1 ? "" : "s"}` +
+        (skipped > 0 ? `; ${skipped} already here.` : "."),
+    );
   }
 
   return (
@@ -87,10 +129,41 @@ export default function DeckList({
           >
             Import deck
           </button>
+          <input
+            ref={backupRef}
+            type="file"
+            accept="application/json,.json"
+            className="sr-only"
+            onChange={(event) => {
+              const file = event.target.files?.[0] ?? null;
+              event.target.value = "";
+              void restoreFile(file);
+            }}
+          />
+          <button
+            type="button"
+            onClick={() => backupRef.current?.click()}
+            className="min-h-12 rounded-xl border border-line bg-surface px-5 text-base font-medium transition hover:border-accent/40"
+          >
+            Restore backup
+          </button>
+          <button
+            type="button"
+            onClick={() => exportAllDecks(decks)}
+            disabled={decks.length === 0}
+            className="min-h-12 rounded-xl border border-line bg-surface px-5 text-base font-medium transition hover:border-accent/40 disabled:opacity-40 disabled:hover:border-line"
+          >
+            Back up all
+          </button>
         </div>
         {importError ? (
           <p role="alert" className="rounded-xl bg-red-500/10 px-4 py-3 text-sm text-red-600 dark:text-red-400">
             {importError}
+          </p>
+        ) : null}
+        {notice ? (
+          <p role="status" className="rounded-xl bg-accent-soft px-4 py-3 text-sm font-medium">
+            {notice}
           </p>
         ) : null}
       </header>
