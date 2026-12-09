@@ -24,7 +24,9 @@ export function isDue(review: Review | undefined, today = dayKey()): boolean {
 }
 
 export function dueIndices(cards: Card[], reviews: Reviews | undefined, today = dayKey()): number[] {
-  return cards.map((_, index) => index).filter((index) => isDue(reviews?.[index], today));
+  return cards
+    .map((_, index) => index)
+    .filter((index) => isDue(reviews?.[cards[index].id], today));
 }
 
 /** "Know it" climbs 3 → 7 → 21 → 60 days; "review again" starts over at 1. */

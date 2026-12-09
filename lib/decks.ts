@@ -1,9 +1,13 @@
 import { parseCards } from "./cards";
-import type { Card, Deck } from "./types";
+import { newId } from "./ids";
+import type { Card, Deck, Review, Reviews } from "./types";
 
 const KEY = "pdf-flashcards.decks.v1";
 
-function isCard(value: unknown): value is Card {
+/** A card read from storage; decks saved before IDs existed have none. */
+type StoredCard = Omit<Card, "id"> & { id?: string };
+
+function isCard(value: unknown): value is StoredCard {
   return (
     !!value &&
     typeof value === "object" &&
@@ -12,7 +16,9 @@ function isCard(value: unknown): value is Card {
   );
 }
 
-function isDeck(value: unknown): value is Deck {
+type StoredDeck = Omit<Deck, "cards"> & { cards: StoredCard[] };
+
+function isDeck(value: unknown): value is StoredDeck {
   return (
     !!value &&
     typeof value === "object" &&
@@ -24,13 +30,51 @@ function isDeck(value: unknown): value is Deck {
   );
 }
 
+function readReview(value: unknown): Review | null {
+  if (!value || typeof value !== "object") return null;
+  const { due, days, reps } = value as Partial<Review>;
+  if (typeof due !== "string" || Number.isNaN(Date.parse(due))) return null;
+  return {
+    due,
+    days: typeof days === "number" && Number.isFinite(days) ? days : 0,
+    reps: typeof reps === "number" && Number.isFinite(reps) ? reps : 0,
+  };
+}
+
+/**
+ * Reads reviews that are keyed either by card ID (new decks) or by card
+ * position (decks saved before IDs existed, and older exported files).
+ */
+function readReviews(value: unknown, cards: Card[]): Reviews {
+  const reviews: Reviews = {};
+  if (!value || typeof value !== "object") return reviews;
+
+  for (const [key, item] of Object.entries(value)) {
+    const review = readReview(item);
+    if (!review) continue;
+
+    const byId = cards.find((card) => card.id === key);
+    const position = Number(key);
+    const target = byId ?? (Number.isInteger(position) ? cards[position] : undefined);
+    if (target) reviews[target.id] = review;
+  }
+
+  return reviews;
+}
+
+/** Gives every card an ID and moves position-keyed reviews onto those IDs. */
+function normalizeDeck(deck: StoredDeck): Deck {
+  const cards: Card[] = deck.cards.map((card) => ({ ...card, id: card.id ?? newId() }));
+  return { ...deck, cards, reviews: readReviews(deck.reviews, cards) };
+}
+
 export function loadDecks(): Deck[] {
   try {
     const raw = window.localStorage.getItem(KEY);
     if (!raw) return [];
     const parsed: unknown = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
-    return parsed.filter(isDeck);
+    return parsed.filter(isDeck).map(normalizeDeck);
   } catch {
     return [];
   }
@@ -54,7 +98,12 @@ export function saveDecks(decks: Deck[]): boolean {
 export function readImportedDeck(raw: unknown): Deck | null {
   if (!raw || typeof raw !== "object") return null;
 
-  const source = raw as { name?: unknown; createdAt?: unknown; cards?: unknown };
+  const source = raw as {
+    name?: unknown;
+    createdAt?: unknown;
+    cards?: unknown;
+    reviews?: unknown;
+  };
   const list = Array.isArray(raw) ? raw : Array.isArray(source.cards) ? source.cards : null;
   if (!list) return null;
 
@@ -71,9 +120,14 @@ export function readImportedDeck(raw: unknown): Deck | null {
       : "Imported deck";
 
   const deck = makeDeck(name, cards);
-  const createdAt = !Array.isArray(raw) ? source.createdAt : undefined;
-  if (typeof createdAt === "string" && !Number.isNaN(Date.parse(createdAt))) {
-    deck.createdAt = createdAt;
+  if (!Array.isArray(raw)) {
+    const createdAt = source.createdAt;
+    if (typeof createdAt === "string" && !Number.isNaN(Date.parse(createdAt))) {
+      deck.createdAt = createdAt;
+    }
+    // The review history comes back with the deck.
+    const reviews = readReviews(source.reviews, cards);
+    if (Object.keys(reviews).length > 0) deck.reviews = reviews;
   }
 
   return deck;
@@ -81,7 +135,7 @@ export function readImportedDeck(raw: unknown): Deck | null {
 
 export function makeDeck(name: string, cards: Card[]): Deck {
   return {
-    id: globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`,
+    id: newId(),
     name,
     createdAt: new Date().toISOString(),
     cards,

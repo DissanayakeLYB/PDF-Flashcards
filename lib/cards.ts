@@ -1,3 +1,4 @@
+import { newId } from "./ids";
 import type { Card } from "./types";
 
 /** Drops duplicates and blanks, and trims what is left. */
@@ -15,7 +16,9 @@ function cleanCards(list: unknown[]): Card[] {
     if (seen.has(key)) continue;
     seen.add(key);
 
+    const id = typeof (item as Card).id === "string" ? (item as Card).id : newId();
     cards.push({
+      id,
       front: front.slice(0, 300),
       back: back.slice(0, 1000),
     });

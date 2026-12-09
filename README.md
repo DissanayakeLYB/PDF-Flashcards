@@ -13,7 +13,10 @@ already has. Built for one user, works on a phone, no sign-in.
 Studying is spaced: **Know it** schedules a card 3, then 7, then 21, then 60
 days out, and **Review again** brings it back the next day. Each deck shows how
 many cards are due today, and Study opens with those; the summary offers the
-rest of the deck when there are more cards waiting.
+rest of the deck when there are more cards waiting. The schedule follows each
+card's own ID, so editing or deleting one card leaves the dates of the other
+cards alone; the dates also travel with an exported deck and come back on
+import.
 
 ## Setup
 

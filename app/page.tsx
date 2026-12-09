@@ -7,6 +7,7 @@ import DeckList from "@/components/DeckList";
 import StudyView from "@/components/StudyView";
 import Uploader from "@/components/Uploader";
 import { exportJson, loadDecks, makeDeck, saveDecks } from "@/lib/decks";
+import { newId } from "@/lib/ids";
 import { loadApiKey, saveApiKey } from "@/lib/keys";
 import { exportPdf } from "@/lib/pdf";
 import { schedule } from "@/lib/reviews";
@@ -20,15 +21,11 @@ type View =
   | { kind: "cards"; deckId: string }
   | { kind: "add-cards"; deckId: string };
 
-/** Drops one card and moves the review of each later card down with it. */
-function removeCardAt(deck: Deck, cardIndex: number): Deck {
-  const cards = deck.cards.filter((_, index) => index !== cardIndex);
-  const reviews: Deck["reviews"] = {};
-  for (const [key, review] of Object.entries(deck.reviews ?? {})) {
-    const at = Number(key);
-    if (at !== cardIndex) reviews[at > cardIndex ? at - 1 : at] = review;
-  }
-  return { ...deck, cards, reviews };
+/** Drops one card and its review. Other cards keep their own schedule. */
+function removeCard(deck: Deck, cardId: string): Deck {
+  const reviews = { ...deck.reviews };
+  delete reviews[cardId];
+  return { ...deck, cards: deck.cards.filter((card) => card.id !== cardId), reviews };
 }
 
 export default function Home() {
@@ -69,27 +66,30 @@ export default function Home() {
     );
   }
 
-  function updateCard(deckId: string, cardIndex: number, card: Card) {
+  function updateCard(deckId: string, cardId: string, card: Card) {
     changeDeck(deckId, (deck) => ({
       ...deck,
-      cards: deck.cards.map((existing, index) => (index === cardIndex ? card : existing)),
+      cards: deck.cards.map((existing) => (existing.id === cardId ? card : existing)),
     }));
   }
 
-  function addCard(deckId: string, card: Card) {
-    changeDeck(deckId, (deck) => ({ ...deck, cards: [...deck.cards, card] }));
+  function addCard(deckId: string, card: Omit<Card, "id">) {
+    const made: Card = { ...card, id: newId() };
+    changeDeck(deckId, (deck) => ({ ...deck, cards: [...deck.cards, made] }));
   }
+
 
   function markCard(deckId: string, cardIndex: number, mark: "know" | "review") {
     persist(
-      decks.map((deck) =>
-        deck.id === deckId
-          ? {
-              ...deck,
-              reviews: { ...deck.reviews, [cardIndex]: schedule(deck.reviews?.[cardIndex], mark) },
-            }
-          : deck,
-      ),
+      decks.map((deck) => {
+        if (deck.id !== deckId) return deck;
+        const card = deck.cards[cardIndex];
+        if (!card) return deck;
+        return {
+          ...deck,
+          reviews: { ...deck.reviews, [card.id]: schedule(deck.reviews?.[card.id], mark) },
+        };
+      }),
     );
   }
 
@@ -172,8 +172,8 @@ export default function Home() {
         <DeckCards
           deck={managing}
           onBack={() => setView({ kind: "decks" })}
-          onSaveCard={(cardIndex, card) => updateCard(managing.id, cardIndex, card)}
-          onDeleteCard={(cardIndex) => changeDeck(managing.id, (deck) => removeCardAt(deck, cardIndex))}
+          onSaveCard={(cardId, card) => updateCard(managing.id, cardId, card)}
+          onDeleteCard={(cardId) => changeDeck(managing.id, (deck) => removeCard(deck, cardId))}
           onAddCard={(card) => addCard(managing.id, card)}
           onAddFromPdf={() => setView({ kind: "add-cards", deckId: managing.id })}
         />

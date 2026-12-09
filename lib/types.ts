@@ -1,4 +1,6 @@
 export type Card = {
+  /** Stays with the card when the deck is edited, so reviews follow it. */
+  id: string;
   front: string;
   back: string;
 };
@@ -10,8 +12,8 @@ export type Review = {
   reps: number;
 };
 
-/** Keyed by the card's position in the deck. */
-export type Reviews = Record<number, Review>;
+/** Keyed by the card's ID, not its position. */
+export type Reviews = Record<string, Review>;
 
 export type Deck = {
   id: string;

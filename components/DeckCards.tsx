@@ -6,9 +6,9 @@ import type { Card, Deck } from "@/lib/types";
 type Props = {
   deck: Deck;
   onBack: () => void;
-  onSaveCard: (cardIndex: number, card: Card) => void;
-  onDeleteCard: (cardIndex: number) => void;
-  onAddCard: (card: Card) => void;
+  onSaveCard: (cardId: string, card: Card) => void;
+  onDeleteCard: (cardId: string) => void;
+  onAddCard: (card: Omit<Card, "id">) => void;
   onAddFromPdf: () => void;
 };
 
@@ -20,17 +20,17 @@ export default function DeckCards({
   onAddCard,
   onAddFromPdf,
 }: Props) {
-  const [editing, setEditing] = useState<number | null>(null);
-  const [draft, setDraft] = useState<Card>({ front: "", back: "" });
+  const [editing, setEditing] = useState<string | null>(null);
+  const [draft, setDraft] = useState<Omit<Card, "id">>({ front: "", back: "" });
   const [adding, setAdding] = useState(false);
-  const [newCard, setNewCard] = useState<Card>({ front: "", back: "" });
+  const [newCard, setNewCard] = useState<Omit<Card, "id">>({ front: "", back: "" });
   const [error, setError] = useState<string | null>(null);
 
-  function startEdit(cardIndex: number) {
+  function startEdit(card: Card) {
     setAdding(false);
     setError(null);
-    setEditing(cardIndex);
-    setDraft({ ...deck.cards[cardIndex] });
+    setEditing(card.id);
+    setDraft({ front: card.front, back: card.back });
   }
 
   function saveEdit() {
@@ -41,7 +41,7 @@ export default function DeckCards({
       setError("A card needs text on both sides.");
       return;
     }
-    onSaveCard(editing, { front, back });
+    onSaveCard(editing, { id: editing, front, back });
     setEditing(null);
     setError(null);
   }
@@ -159,11 +159,8 @@ export default function DeckCards({
       ) : (
         <ol className="flex flex-col gap-3">
           {deck.cards.map((card, cardIndex) => (
-            <li
-              key={cardIndex}
-              className="rounded-2xl border border-line bg-surface p-4 shadow-sm"
-            >
-              {editing === cardIndex ? (
+            <li key={card.id} className="rounded-2xl border border-line bg-surface p-4 shadow-sm">
+              {editing === card.id ? (
                 <form
                   className="flex flex-col gap-3"
                   onSubmit={(event) => {
@@ -220,7 +217,7 @@ export default function DeckCards({
                   <div className="flex gap-2">
                     <button
                       type="button"
-                      onClick={() => startEdit(cardIndex)}
+                      onClick={() => startEdit(card)}
                       className="min-h-11 rounded-lg border border-line px-3.5 text-sm font-medium transition hover:border-accent/40"
                     >
                       Edit
@@ -230,7 +227,7 @@ export default function DeckCards({
                       onClick={() => {
                         if (window.confirm("Delete this card? This cannot be undone.")) {
                           setEditing(null);
-                          onDeleteCard(cardIndex);
+                          onDeleteCard(card.id);
                         }
                       }}
                       className="min-h-11 rounded-lg px-3.5 text-sm font-medium text-red-600 transition hover:bg-red-500/10 dark:text-red-400"
