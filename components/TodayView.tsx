@@ -2,8 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { clearTodaySession, loadTodaySession, saveTodaySession } from "@/lib/session";
-
-type Mark = "know" | "review";
+import type { Mark } from "@/lib/types";
 
 export type TodayEntry = {
   deckId: string;
@@ -90,7 +89,10 @@ export default function TodayView({ entries, onMark, onExit }: Props) {
       if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable)) {
         return;
       }
-      if (event.key === " " && target?.tagName !== "BUTTON") {
+      if (event.key === "1" || event.key === "2" || event.key === "3") {
+        event.preventDefault();
+        mark(event.key === "1" ? "again" : event.key === "2" ? "hard" : "know");
+      } else if (event.key === " " && target?.tagName !== "BUTTON") {
         event.preventDefault();
         setFlipped((value) => !value);
       }
@@ -98,7 +100,9 @@ export default function TodayView({ entries, onMark, onExit }: Props) {
 
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [finished]);
+    // mark only changes with the card in view, which `index` covers.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [finished, index, marks]);
 
   function exit() {
     clearTodaySession();
@@ -118,7 +122,8 @@ export default function TodayView({ entries, onMark, onExit }: Props) {
   }
 
   const known = queue.filter((item) => marks[keyOf(item)] === "know").length;
-  const review = queue.filter((item) => marks[keyOf(item)] === "review").length;
+  const hard = queue.filter((item) => marks[keyOf(item)] === "hard").length;
+  const again = queue.filter((item) => marks[keyOf(item)] === "again").length;
 
   if (finished || !entry) {
     return (
@@ -131,23 +136,27 @@ export default function TodayView({ entries, onMark, onExit }: Props) {
           </p>
         </header>
 
-        <div className="grid grid-cols-2 gap-4">
-          <div className="rounded-2xl border border-line bg-surface p-5 shadow-sm">
-            <p className="text-4xl font-semibold">{known}</p>
-            <p className="mt-1 text-base text-muted">Know it</p>
+        <div className="grid grid-cols-3 gap-3">
+          <div className="rounded-2xl border border-line bg-surface p-4 shadow-sm">
+            <p className="text-3xl font-semibold">{again}</p>
+            <p className="mt-1 text-sm text-muted">Again</p>
           </div>
-          <div className="rounded-2xl border border-line bg-surface p-5 shadow-sm">
-            <p className="text-4xl font-semibold">{review}</p>
-            <p className="mt-1 text-base text-muted">Review again</p>
+          <div className="rounded-2xl border border-line bg-surface p-4 shadow-sm">
+            <p className="text-3xl font-semibold">{hard}</p>
+            <p className="mt-1 text-sm text-muted">Hard</p>
+          </div>
+          <div className="rounded-2xl border border-line bg-surface p-4 shadow-sm">
+            <p className="text-3xl font-semibold">{known}</p>
+            <p className="mt-1 text-sm text-muted">Know it</p>
           </div>
         </div>
 
-        {review > 0 ? (
+        {again > 0 ? (
           <p className="text-base text-muted">
-            The {review} card{review === 1 ? "" : "s"} you marked come back tomorrow.
+            The {again} card{again === 1 ? "" : "s"} you marked Again come back tomorrow.
           </p>
         ) : (
-          <p className="text-base text-muted">You knew every card in this round.</p>
+          <p className="text-base text-muted">Nothing comes back tomorrow from this round.</p>
         )}
 
         <div className="mt-auto flex flex-col gap-3">
@@ -234,20 +243,27 @@ export default function TodayView({ entries, onMark, onExit }: Props) {
       </button>
 
       <p className="text-center text-base text-muted">Tap the card to flip</p>
-      <p className="hidden text-center text-sm text-muted sm:block">Space flips</p>
+      <p className="hidden text-center text-sm text-muted sm:block">Space flips · 1 2 3 grade</p>
 
-      <div className="mt-auto grid grid-cols-2 gap-3">
+      <div className="mt-auto grid grid-cols-3 gap-2 sm:gap-3">
         <button
           type="button"
-          onClick={() => mark("review")}
-          className="min-h-16 rounded-xl border border-line bg-surface px-4 text-base font-semibold shadow-sm transition hover:border-accent/40 active:scale-[0.99]"
+          onClick={() => mark("again")}
+          className="min-h-16 rounded-xl border border-line bg-surface px-2 text-base font-semibold shadow-sm transition hover:border-accent/40 active:scale-[0.99]"
         >
-          Review again
+          Again
+        </button>
+        <button
+          type="button"
+          onClick={() => mark("hard")}
+          className="min-h-16 rounded-xl border border-line bg-surface px-2 text-base font-semibold shadow-sm transition hover:border-accent/40 active:scale-[0.99]"
+        >
+          Hard
         </button>
         <button
           type="button"
           onClick={() => mark("know")}
-          className="min-h-16 rounded-xl bg-accent px-4 text-base font-semibold text-accent-ink shadow-sm transition hover:brightness-105 active:scale-[0.99]"
+          className="min-h-16 rounded-xl bg-accent px-2 text-base font-semibold text-accent-ink shadow-sm transition hover:brightness-105 active:scale-[0.99]"
         >
           Know it
         </button>

@@ -12,7 +12,7 @@ import { newId } from "@/lib/ids";
 import { loadApiKey, saveApiKey } from "@/lib/keys";
 import { exportPdf } from "@/lib/pdf";
 import { dueIndices, schedule } from "@/lib/reviews";
-import type { Card, Deck } from "@/lib/types";
+import type { Card, Deck, Mark } from "@/lib/types";
 
 type View =
   | { kind: "decks" }
@@ -83,7 +83,7 @@ export default function Home() {
   }
 
 
-  function markCardById(deckId: string, cardId: string, mark: "know" | "review") {
+  function markCardById(deckId: string, cardId: string, mark: Mark) {
     persist(
       decks.map((deck) => {
         if (deck.id !== deckId) return deck;
@@ -96,7 +96,7 @@ export default function Home() {
     );
   }
 
-  function markCard(deckId: string, cardIndex: number, mark: "know" | "review") {
+  function markCard(deckId: string, cardIndex: number, mark: Mark) {
     const card = decks.find((deck) => deck.id === deckId)?.cards[cardIndex];
     if (card) markCardById(deckId, card.id, mark);
   }

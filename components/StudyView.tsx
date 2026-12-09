@@ -3,9 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { dueIndices } from "@/lib/reviews";
 import { clearSession, loadSession, orderFromIds, saveSession } from "@/lib/session";
-import type { Card, Reviews } from "@/lib/types";
-
-type Mark = "know" | "review";
+import type { Card, Mark, Reviews } from "@/lib/types";
 
 type Props = {
   deckId: string;
@@ -131,10 +129,10 @@ export default function StudyView({ deckId, cards, title, reviews, onMark, onExi
     setFinished(false);
   }
 
-  function restudyReview() {
-    const review = order.filter((cardIndex) => marks[cardIndex] === "review");
-    if (review.length === 0) return;
-    setOrder(review);
+  function restudyAgain() {
+    const again = order.filter((cardIndex) => marks[cardIndex] === "again");
+    if (again.length === 0) return;
+    setOrder(again);
     setIndex(0);
     setFlipped(false);
     setMarks({});
@@ -152,7 +150,10 @@ export default function StudyView({ deckId, cards, title, reviews, onMark, onExi
         return;
       }
 
-      if (event.key === " ") {
+      if (event.key === "1" || event.key === "2" || event.key === "3") {
+        event.preventDefault();
+        mark(event.key === "1" ? "again" : event.key === "2" ? "hard" : "know");
+      } else if (event.key === " ") {
         if (target?.tagName === "BUTTON") return;
         event.preventDefault();
         setFlipped((value) => !value);
@@ -170,10 +171,11 @@ export default function StudyView({ deckId, cards, title, reviews, onMark, onExi
     return () => window.removeEventListener("keydown", onKey);
     // finish/goTo only touch state setters, so the latest index is all this needs.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [finished, index, total]);
+  }, [finished, index, total, marks]);
 
   const known = order.filter((cardIndex) => marks[cardIndex] === "know").length;
-  const review = order.filter((cardIndex) => marks[cardIndex] === "review").length;
+  const hard = order.filter((cardIndex) => marks[cardIndex] === "hard").length;
+  const again = order.filter((cardIndex) => marks[cardIndex] === "again").length;
 
   if (finished || !card) {
     return (
@@ -188,25 +190,33 @@ export default function StudyView({ deckId, cards, title, reviews, onMark, onExi
           ) : null}
         </header>
 
-        <div className="grid grid-cols-2 gap-4">
-          <div className="rounded-2xl border border-line bg-surface p-5 shadow-sm">
-            <p className="text-4xl font-semibold">{known}</p>
-            <p className="mt-1 text-base text-muted">Know it</p>
+        <div className="grid grid-cols-3 gap-3">
+          <div className="rounded-2xl border border-line bg-surface p-4 shadow-sm">
+            <p className="text-3xl font-semibold">{again}</p>
+            <p className="mt-1 text-sm text-muted">Again</p>
           </div>
-          <div className="rounded-2xl border border-line bg-surface p-5 shadow-sm">
-            <p className="text-4xl font-semibold">{review}</p>
-            <p className="mt-1 text-base text-muted">Review again</p>
+          <div className="rounded-2xl border border-line bg-surface p-4 shadow-sm">
+            <p className="text-3xl font-semibold">{hard}</p>
+            <p className="mt-1 text-sm text-muted">Hard</p>
+          </div>
+          <div className="rounded-2xl border border-line bg-surface p-4 shadow-sm">
+            <p className="text-3xl font-semibold">{known}</p>
+            <p className="mt-1 text-sm text-muted">Know it</p>
           </div>
         </div>
 
-        {review > 0 ? (
+        {again > 0 ? (
           <button
             type="button"
-            onClick={restudyReview}
+            onClick={restudyAgain}
             className="min-h-16 rounded-xl bg-accent px-5 text-lg font-semibold text-accent-ink shadow-sm transition hover:brightness-105 active:scale-[0.99]"
           >
-            Restudy {review} card{review === 1 ? "" : "s"}
+            Restudy {again} card{again === 1 ? "" : "s"}
           </button>
+        ) : hard > 0 ? (
+          <p className="text-base text-muted">
+            The cards you marked Hard stay on their step.
+          </p>
         ) : (
           <p className="text-base text-muted">You knew every card in this round.</p>
         )}
@@ -321,21 +331,28 @@ export default function StudyView({ deckId, cards, title, reviews, onMark, onExi
       </button>
 
       <p className="text-center text-base text-muted">Tap the card to flip · swipe to move</p>
-      <p className="hidden text-center text-sm text-muted sm:block">Space flips · ← → move</p>
+      <p className="hidden text-center text-sm text-muted sm:block">Space flips · ← → move · 1 2 3 grade</p>
 
       <div className="mt-auto flex flex-col gap-3">
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-3 gap-2 sm:gap-3">
           <button
             type="button"
-            onClick={() => mark("review")}
-            className="min-h-16 rounded-xl border border-line bg-surface px-4 text-base font-semibold shadow-sm transition hover:border-accent/40 active:scale-[0.99]"
+            onClick={() => mark("again")}
+            className="min-h-16 rounded-xl border border-line bg-surface px-2 text-base font-semibold shadow-sm transition hover:border-accent/40 active:scale-[0.99]"
           >
-            Review again
+            Again
+          </button>
+          <button
+            type="button"
+            onClick={() => mark("hard")}
+            className="min-h-16 rounded-xl border border-line bg-surface px-2 text-base font-semibold shadow-sm transition hover:border-accent/40 active:scale-[0.99]"
+          >
+            Hard
           </button>
           <button
             type="button"
             onClick={() => mark("know")}
-            className="min-h-16 rounded-xl bg-accent px-4 text-base font-semibold text-accent-ink shadow-sm transition hover:brightness-105 active:scale-[0.99]"
+            className="min-h-16 rounded-xl bg-accent px-2 text-base font-semibold text-accent-ink shadow-sm transition hover:brightness-105 active:scale-[0.99]"
           >
             Know it
           </button>

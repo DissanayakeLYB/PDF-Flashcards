@@ -1,6 +1,6 @@
-import type { Card } from "./types";
+import type { Card, Mark } from "./types";
 
-export type SessionMark = "know" | "review";
+export type SessionMark = Mark;
 
 /** One study round, saved so it can be picked up later. */
 export type StudySession = {
@@ -16,8 +16,11 @@ export type StudySession = {
 const KEY = "pdf-flashcards.session.v1";
 const TODAY_KEY = "pdf-flashcards.today.v1";
 
-function isMark(value: unknown): value is SessionMark {
-  return value === "know" || value === "review";
+/** Reads a saved mark; "review" was the old name for "again". */
+function readMark(value: unknown): SessionMark | null {
+  if (value === "again" || value === "hard" || value === "know") return value;
+  if (value === "review") return "again";
+  return null;
 }
 
 export function loadSession(deckId: string): StudySession | null {
@@ -38,7 +41,8 @@ export function loadSession(deckId: string): StudySession | null {
     const marks: Record<string, SessionMark> = {};
     if (value.marks && typeof value.marks === "object") {
       for (const [id, mark] of Object.entries(value.marks)) {
-        if (isMark(mark)) marks[id] = mark;
+        const known = readMark(mark);
+        if (known) marks[id] = known;
       }
     }
 
@@ -110,7 +114,8 @@ export function loadTodaySession(): TodaySession | null {
     const marks: Record<string, SessionMark> = {};
     if (value.marks && typeof value.marks === "object") {
       for (const [key, mark] of Object.entries(value.marks)) {
-        if (isMark(mark)) marks[key] = mark;
+        const known = readMark(mark);
+        if (known) marks[key] = known;
       }
     }
 

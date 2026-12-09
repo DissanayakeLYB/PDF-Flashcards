@@ -13,10 +13,12 @@ can be edited or deleted, a card can be typed in by hand, and **Add more from
 the PDF** makes extra cards from the same PDF while skipping the cards the deck
 already has. Built for one user, works on a phone, no sign-in.
 
-Studying is spaced: **Know it** schedules a card 3, then 7, then 21, then 60
-days out, and **Review again** brings it back the next day. Each deck shows how
-many cards are due today, and Study opens with those; the summary offers the
-rest of the deck when there are more cards waiting. **Study N cards due today**
+Studying is spaced, with three grades. **Know it** schedules a card 3, then 7,
+then 21, then 60 days out. **Hard** keeps the card on the step it is on, so a
+card you barely knew does not move further away. **Again** starts over at one
+day. On a keyboard, 1, 2 and 3 give the three grades. Each deck shows how many
+cards are due today, and Study opens with those; the summary offers the rest of
+the deck when there are more cards waiting. **Study N cards due today**
 at the top of the decks screen puts the due cards of every deck into one round,
 so you do not have to open each deck in turn. The schedule follows each
 card's own ID, so editing or deleting one card leaves the dates of the other

@@ -5,6 +5,9 @@ export type Card = {
   back: string;
 };
 
+/** How well a card was known in a study round. */
+export type Mark = "again" | "hard" | "know";
+
 /** When a card is due again, and how far it has climbed. */
 export type Review = {
   due: string;

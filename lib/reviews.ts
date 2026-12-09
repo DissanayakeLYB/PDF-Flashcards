@@ -1,4 +1,4 @@
-import type { Card, Review, Reviews } from "./types";
+import type { Card, Mark, Review, Reviews } from "./types";
 
 /** Days until the next look, in the order a card climbs them. */
 const INTERVALS = [3, 7, 21, 60];
@@ -29,12 +29,23 @@ export function dueIndices(cards: Card[], reviews: Reviews | undefined, today = 
     .filter((index) => isDue(reviews?.[cards[index].id], today));
 }
 
-/** "Know it" climbs 3 → 7 → 21 → 60 days; "review again" starts over at 1. */
-export function schedule(review: Review | undefined, mark: "know" | "review"): Review {
-  if (mark === "review") {
+/**
+ * "Know it" climbs 3 → 7 → 21 → 60 days, "hard" repeats the step the card is
+ * on, and "again" starts over at 1 day.
+ */
+export function schedule(review: Review | undefined, mark: Mark): Review {
+  if (mark === "again") {
     return { due: inDays(AGAIN_DAYS), days: AGAIN_DAYS, reps: 0 };
   }
-  const reps = (review?.reps ?? 0) + 1;
-  const days = INTERVALS[Math.min(reps - 1, INTERVALS.length - 1)];
-  return { due: inDays(days), days, reps };
+
+  const reps = review?.reps ?? 0;
+
+  if (mark === "hard") {
+    const days = reps > 0 ? INTERVALS[Math.min(reps - 1, INTERVALS.length - 1)] : AGAIN_DAYS;
+    return { due: inDays(days), days, reps };
+  }
+
+  const next = reps + 1;
+  const days = INTERVALS[Math.min(next - 1, INTERVALS.length - 1)];
+  return { due: inDays(days), days, reps: next };
 }
