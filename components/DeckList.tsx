@@ -9,6 +9,7 @@ import type { Deck } from "@/lib/types";
 type Props = {
   decks: Deck[];
   onOpen: (deck: Deck) => void;
+  onCards: (deck: Deck) => void;
   onRename: (id: string, name: string) => void;
   onDelete: (id: string) => void;
   onNew: () => void;
@@ -19,6 +20,7 @@ type Props = {
 export default function DeckList({
   decks,
   onOpen,
+  onCards,
   onRename,
   onDelete,
   onNew,
@@ -155,6 +157,13 @@ export default function DeckList({
                     className="min-h-10 rounded-lg bg-accent-soft px-3.5 font-semibold text-ink transition hover:brightness-95"
                   >
                     Study
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onCards(deck)}
+                    className="min-h-10 rounded-lg border border-line px-3.5 font-medium transition hover:border-accent/40"
+                  >
+                    Cards
                   </button>
                   <button
                     type="button"

@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import ApiKey from "@/components/ApiKey";
+import DeckCards from "@/components/DeckCards";
 import DeckList from "@/components/DeckList";
 import StudyView from "@/components/StudyView";
 import Uploader from "@/components/Uploader";
@@ -9,9 +10,26 @@ import { exportJson, loadDecks, makeDeck, saveDecks } from "@/lib/decks";
 import { loadApiKey, saveApiKey } from "@/lib/keys";
 import { exportPdf } from "@/lib/pdf";
 import { schedule } from "@/lib/reviews";
-import type { Deck } from "@/lib/types";
+import type { Card, Deck } from "@/lib/types";
 
-type View = { kind: "decks" } | { kind: "upload" } | { kind: "key" } | { kind: "study"; deckId: string };
+type View =
+  | { kind: "decks" }
+  | { kind: "upload" }
+  | { kind: "key" }
+  | { kind: "study"; deckId: string }
+  | { kind: "cards"; deckId: string }
+  | { kind: "add-cards"; deckId: string };
+
+/** Drops one card and moves the review of each later card down with it. */
+function removeCardAt(deck: Deck, cardIndex: number): Deck {
+  const cards = deck.cards.filter((_, index) => index !== cardIndex);
+  const reviews: Deck["reviews"] = {};
+  for (const [key, review] of Object.entries(deck.reviews ?? {})) {
+    const at = Number(key);
+    if (at !== cardIndex) reviews[at > cardIndex ? at - 1 : at] = review;
+  }
+  return { ...deck, cards, reviews };
+}
 
 export default function Home() {
   const [decks, setDecks] = useState<Deck[]>([]);
@@ -43,6 +61,25 @@ export default function Home() {
     setView({ kind: "study", deckId: deck.id });
   }
 
+  /** Replaces one deck and saves the list; `change` gets the deck as it is now. */
+  function changeDeck(deckId: string, change: (deck: Deck) => Deck) {
+    persist(
+      decks.map((deck) => (deck.id === deckId ? change(deck) : deck)),
+      decks.find((deck) => deck.id === deckId),
+    );
+  }
+
+  function updateCard(deckId: string, cardIndex: number, card: Card) {
+    changeDeck(deckId, (deck) => ({
+      ...deck,
+      cards: deck.cards.map((existing, index) => (index === cardIndex ? card : existing)),
+    }));
+  }
+
+  function addCard(deckId: string, card: Card) {
+    changeDeck(deckId, (deck) => ({ ...deck, cards: [...deck.cards, card] }));
+  }
+
   function markCard(deckId: string, cardIndex: number, mark: "know" | "review") {
     persist(
       decks.map((deck) =>
@@ -63,6 +100,8 @@ export default function Home() {
   }
 
   const studying = view.kind === "study" ? decks.find((deck) => deck.id === view.deckId) : undefined;
+  const managing = view.kind === "cards" ? decks.find((deck) => deck.id === view.deckId) : undefined;
+  const addingTo = view.kind === "add-cards" ? decks.find((deck) => deck.id === view.deckId) : undefined;
   const lostDeck = unsaved?.deck;
 
   return (
@@ -129,6 +168,36 @@ export default function Home() {
           onMark={(cardIndex, mark) => markCard(studying.id, cardIndex, mark)}
           onExit={() => setView({ kind: "decks" })}
         />
+      ) : managing ? (
+        <DeckCards
+          deck={managing}
+          onBack={() => setView({ kind: "decks" })}
+          onSaveCard={(cardIndex, card) => updateCard(managing.id, cardIndex, card)}
+          onDeleteCard={(cardIndex) => changeDeck(managing.id, (deck) => removeCardAt(deck, cardIndex))}
+          onAddCard={(card) => addCard(managing.id, card)}
+          onAddFromPdf={() => setView({ kind: "add-cards", deckId: managing.id })}
+        />
+      ) : addingTo ? (
+        <div className="mx-auto flex w-full max-w-2xl flex-1 flex-col justify-center gap-5">
+          <button
+            type="button"
+            onClick={() => setView({ kind: "cards", deckId: addingTo.id })}
+            className="self-start min-h-11 text-sm text-muted underline-offset-4 hover:underline"
+          >
+            ← Back to the cards
+          </button>
+          <Uploader
+            apiKey={apiKey}
+            onEditKey={() => setView({ kind: "key" })}
+            excludeFronts={addingTo.cards.map((card) => card.front)}
+            title="Add more cards"
+            description={`Choose the same PDF again. The ${addingTo.cards.length} cards in “${addingTo.name}” are skipped.`}
+            onGenerated={(cards) => {
+              changeDeck(addingTo.id, (deck) => ({ ...deck, cards: [...deck.cards, ...cards] }));
+              setView({ kind: "cards", deckId: addingTo.id });
+            }}
+          />
+        </div>
       ) : view.kind === "upload" ? (
         <div className="mx-auto flex w-full max-w-2xl flex-1 flex-col justify-center gap-5">
           <button
@@ -151,6 +220,7 @@ export default function Home() {
           decks={decks}
           onNew={() => setView({ kind: "upload" })}
           onOpen={(deck) => setView({ kind: "study", deckId: deck.id })}
+          onCards={(deck) => setView({ kind: "cards", deckId: deck.id })}
           onRename={(id, name) =>
             persist(
               decks.map((deck) => (deck.id === id ? { ...deck, name } : deck)),

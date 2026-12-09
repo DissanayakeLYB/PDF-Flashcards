@@ -12,9 +12,20 @@ type Props = {
   apiKey: string;
   onEditKey: () => void;
   onGenerated: (cards: Card[], fileName: string, partial: boolean) => void;
+  /** Fronts the deck already holds, when this run adds to an existing deck. */
+  excludeFronts?: string[];
+  title?: string;
+  description?: string;
 };
 
-export default function Uploader({ apiKey, onEditKey, onGenerated }: Props) {
+export default function Uploader({
+  apiKey,
+  onEditKey,
+  onGenerated,
+  excludeFronts,
+  title = "New deck",
+  description = "One PDF in, a deck of flashcards out.",
+}: Props) {
   const [file, setFile] = useState<File | null>(null);
   const [count, setCount] = useState(20);
   const [busy, setBusy] = useState(false);
@@ -66,7 +77,8 @@ export default function Uploader({ apiKey, onEditKey, onGenerated }: Props) {
 
     const total = count;
     const cards: Card[] = [];
-    const seen = new Set<string>();
+    // A card the deck already has must not come back, so its front is in `seen`.
+    const seen = new Set<string>((excludeFronts ?? []).map(keyOf));
     let problem: { message: string; keyProblem: boolean } | null = null;
 
     // Ask for the deck in slices; every slice is told what the deck already holds.
@@ -79,8 +91,9 @@ export default function Uploader({ apiKey, onEditKey, onGenerated }: Props) {
         const body = new FormData();
         body.append("file", file);
         body.append("count", String(wanted));
-        if (cards.length > 0) {
-          body.append("exclude", JSON.stringify(cards.map((card) => card.front)));
+        const done = [...(excludeFronts ?? []), ...cards.map((card) => card.front)];
+        if (done.length > 0) {
+          body.append("exclude", JSON.stringify(done));
         }
 
         const response = await fetch("/api/generate", {
@@ -138,8 +151,8 @@ export default function Uploader({ apiKey, onEditKey, onGenerated }: Props) {
   return (
     <div className="flex w-full flex-col gap-6">
       <div className="flex flex-col gap-2">
-        <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">New deck</h1>
-        <p className="text-base text-muted">One PDF in, a deck of flashcards out.</p>
+        <h1 className="text-3xl font-semibold tracking-tight break-words sm:text-4xl">{title}</h1>
+        <p className="text-base text-muted">{description}</p>
       </div>
 
       <div
