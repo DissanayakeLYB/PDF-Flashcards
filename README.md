@@ -87,7 +87,10 @@ Notes for deployment: uploads are limited to 4 MB and each generation call is
 capped at 120 seconds. A deck is built in slices of 25 cards, one request each,
 so a long deck is many short calls instead of one call that times out; the
 progress bar counts the cards that have landed, and **Stop and keep N cards**
-ends the run early with the cards made so far saved as the deck. Decks and the key live in the
+ends the run early with the cards made so far saved as the deck. If Gemini is
+busy or rate limited, the server waits 2 seconds and then 6 seconds and asks
+again, and the browser retries a busy slice twice more before it shows an error,
+so a long deck usually finishes without you touching it. Decks and the key live in the
 browser, so they do not sync between devices: enter the key once per device or
 browser. There is no password, but without a server key any visitor must supply
 their own, so strangers cannot spend yours unless you set `GEMINI_API_KEY`.

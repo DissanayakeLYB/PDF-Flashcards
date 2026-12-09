@@ -65,6 +65,7 @@ function messageOf(error: unknown) {
 }
 
 const BUSY = /UNAVAILABLE|overloaded|high demand|\b50[03]\b/i;
+const RATE = /429|RESOURCE_EXHAUSTED|quota|rate limit/i;
 
 /** Turns a Gemini failure into the message and status the browser should see. */
 function classify(error: unknown, fromBrowser: boolean): GenerateError {
@@ -136,13 +137,21 @@ async function requestCards(
         thinking = false;
         continue;
       }
-      if (BUSY.test(message)) {
-        if (attempt < 1) {
+      // A busy or rate-limited Gemini usually clears in a few seconds, so the
+      // same cards are asked for again before the browser sees an error.
+      const rateLimited = RATE.test(message);
+      if (rateLimited || BUSY.test(message)) {
+        const waits = rateLimited ? [2000, 6000] : [1500];
+        if (attempt < waits.length) {
+          const wait = waits[attempt];
           attempt += 1;
-          await new Promise((resolve) => setTimeout(resolve, 1500));
+          console.warn(`Gemini was busy or rate limited; retrying in ${wait / 1000}s.`);
+          await new Promise((resolve) => setTimeout(resolve, wait));
           continue;
         }
-        throw new GenerateError("Gemini is busy right now. Please try again in a moment.", 503, true);
+        if (!rateLimited) {
+          throw new GenerateError("Gemini is busy right now. Please try again in a moment.", 503, true);
+        }
       }
       throw classify(error, fromBrowser);
     }

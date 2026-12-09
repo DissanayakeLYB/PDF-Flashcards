@@ -69,6 +69,7 @@ export default function Uploader({
 
   async function generate() {
     if (!file || busy) return;
+    const pdf = file;
     cancelled.current = false;
     setBusy(true);
     setError(null);
@@ -81,27 +82,47 @@ export default function Uploader({
     const seen = new Set<string>((excludeFronts ?? []).map(keyOf));
     let problem: { message: string; keyProblem: boolean } | null = null;
 
+    /** Asks for one slice, and asks again when Gemini is busy or rate limited. */
+    async function askForCards(wanted: number): Promise<Response> {
+      for (let attempt = 0; ; attempt += 1) {
+        const controller = new AbortController();
+        inFlight.current = controller;
+
+        try {
+          const body = new FormData();
+          body.append("file", pdf);
+          body.append("count", String(wanted));
+          const done = [...(excludeFronts ?? []), ...cards.map((card) => card.front)];
+          if (done.length > 0) {
+            body.append("exclude", JSON.stringify(done));
+          }
+
+          const response = await fetch("/api/generate", {
+            method: "POST",
+            headers: { "x-gemini-key": apiKey },
+            body,
+            signal: controller.signal,
+          });
+
+          // The server already waited; a short second wait often still wins.
+          if ((response.status === 429 || response.status === 503) && attempt < 2) {
+            await new Promise((resolve) => setTimeout(resolve, attempt === 0 ? 2000 : 5000));
+            if (cancelled.current) throw new DOMException("Stopped", "AbortError");
+            continue;
+          }
+          return response;
+        } finally {
+          inFlight.current = null;
+        }
+      }
+    }
+
     // Ask for the deck in slices; every slice is told what the deck already holds.
     while (cards.length < total && !cancelled.current) {
       const wanted = Math.min(BATCH, total - cards.length);
-      const controller = new AbortController();
-      inFlight.current = controller;
 
       try {
-        const body = new FormData();
-        body.append("file", file);
-        body.append("count", String(wanted));
-        const done = [...(excludeFronts ?? []), ...cards.map((card) => card.front)];
-        if (done.length > 0) {
-          body.append("exclude", JSON.stringify(done));
-        }
-
-        const response = await fetch("/api/generate", {
-          method: "POST",
-          headers: { "x-gemini-key": apiKey },
-          body,
-          signal: controller.signal,
-        });
+        const response = await askForCards(wanted);
         const data = await response.json().catch(() => ({}));
 
         if (!response.ok) {
@@ -145,7 +166,7 @@ export default function Uploader({
     }
 
     // A stopped, failed or short run still keeps every card made so far.
-    onGenerated(cards, file.name, cancelled.current || problem !== null || cards.length < total);
+    onGenerated(cards, pdf.name, cancelled.current || problem !== null || cards.length < total);
   }
 
   return (
